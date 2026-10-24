@@ -1,0 +1,7 @@
+.git/
+node_modules/
+dist/
+helm-charts/
+.gitea/
+.chglog/
+.tmuxinator.yml

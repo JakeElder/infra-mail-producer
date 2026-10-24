@@ -1,0 +1,29 @@
+image:
+  repository: 10.10.0.31:3000/infra/infra-mail-producer
+  tag: "0.1.0"
+
+imagePullSecrets:
+  - name: gitea-registry
+
+envFrom:
+  - secretRef:
+      name: mail-queue-env
+  - secretRef:
+      name: mail-producer-env
+
+replicas: 1
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+nodeSelector:
+  nodepool: workloads
+tolerations:
+  - key: node-role.kubernetes.io/workloads
+    operator: Exists
+    effect: NoSchedule
+

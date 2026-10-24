@@ -1,0 +1,24 @@
+import { Type, type Static } from "@sinclair/typebox";
+
+export const laneSchema = Type.Union([
+  Type.Literal("mailpace"),
+  Type.Literal("king"),
+]);
+export type LaneName = Static<typeof laneSchema>;
+export const laneNames = laneSchema.anyOf.map((l) => l.const);
+
+// The /send body IS the queue job payload - one schema serves intake
+// validation and the worker's job typing. html rides in jobs on a
+// noeviction redis, so intake bounds its size. Unknown fields are
+// rejected: anything accepted here lands in the queue verbatim.
+export const sendBodySchema = Type.Object(
+  {
+    lane: laneSchema,
+    to: Type.String(),
+    subject: Type.String(),
+    html: Type.String({ maxLength: 262_144 }),
+  },
+  { additionalProperties: false },
+);
+
+export type SendBody = Static<typeof sendBodySchema>;
