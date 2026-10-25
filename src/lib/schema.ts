@@ -17,6 +17,10 @@ export const sendBodySchema = Type.Object(
     to: Type.String(),
     subject: Type.String(),
     html: Type.String({ maxLength: 262_144 }),
+    // Webhook correlation tag, forwarded to the ESP (MailPace reads it
+    // from X-MailPace-Tags and echoes it on delivery events). Bounded
+    // because it lands in the queue verbatim.
+    tag: Type.Optional(Type.String({ maxLength: 128 })),
   },
   { additionalProperties: false },
 );

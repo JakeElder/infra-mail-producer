@@ -16,7 +16,7 @@ export function makeWorker({ connection, store, log }: WorkerDeps) {
   const worker = new Worker<SendBody>(
     "mail",
     async (job) => {
-      const { lane, to, subject, html } = job.data;
+      const { lane, to, subject, html, tag } = job.data;
       // a bounce landing between enqueue and process must not send
       if (await isSuppressed(store, to)) return;
       const info = await lanes[lane].transport.sendMail({
@@ -25,6 +25,8 @@ export function makeWorker({ connection, store, log }: WorkerDeps) {
         to,
         subject,
         html,
+        // MailPace tags ride as an SMTP header and echo back on webhooks
+        ...(tag ? { headers: { "X-MailPace-Tags": tag } } : {}),
       });
       // messageId is the layer-12 trace link - webhook events carry it
       log.info({ lane, to, messageId: info.messageId }, "sent");

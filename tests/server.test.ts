@@ -75,5 +75,13 @@ describe("app", () => {
     expect(res.status).toBe(200);
     expect(sent).toHaveLength(1);
     expect(sent[0].to).toBe("a@b.io");
+    expect(sent[0].tag).toBeUndefined();
+  });
+
+  test("send accepts an optional correlation tag", async () => {
+    sent.length = 0;
+    const res = await send({ ...valid, tag: "2pm-web:verification:abc" });
+    expect(res.status).toBe(200);
+    expect(sent[0].tag).toBe("2pm-web:verification:abc");
   });
 });
