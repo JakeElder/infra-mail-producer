@@ -1,16 +1,12 @@
-FROM oven/bun:1.4.3 AS build
-WORKDIR /src
+FROM oven/bun:1.4.3
+WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 COPY tsconfig.json ./
 COPY src ./src
-RUN bun build src/index.ts --compile --target=bun-linux-x64 --minify --outfile=mailer
-
-# Runtime carries only the compiled binary - no bun, no node_modules
-FROM debian:trixie-slim
-WORKDIR /app
-COPY --from=build /src/mailer ./mailer
 USER nobody
 EXPOSE 8080
 ENV NODE_ENV=production PORT=8080
-CMD ["./mailer"]
+# run from source: otel instrumentation patches modules at load time and a
+# --compile binary would silently drop them (oven-sh/bun#30669)
+CMD ["bun", "--preload", "./src/instrument.ts", "src/index.ts"]

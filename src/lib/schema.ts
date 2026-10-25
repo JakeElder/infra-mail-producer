@@ -26,3 +26,8 @@ export const sendBodySchema = Type.Object(
 );
 
 export type SendBody = Static<typeof sendBodySchema>;
+
+// The queued job payload: the client body plus a server-stamped trace
+// carrier. _trace is written at enqueue time, never accepted from clients
+// (sendBodySchema rejects unknown fields).
+export type JobData = SendBody & { _trace?: Record<string, string> };

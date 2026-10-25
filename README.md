@@ -10,7 +10,7 @@ the mail VM.
 ```
 bun install
 bun run dev        # needs REDIS_URL, MAILER_TOKEN, MAILPACE_USERNAME/PASSWORD,
-                   # KING_SMTP_USERNAME/PASSWORD
+                   # KING_SMTP_USERNAME/PASSWORD, OTEL_EXPORTER_OTLP_ENDPOINT
 bun test
 ```
 
@@ -18,8 +18,8 @@ bun test
   -> 200 means queued, never sent inline; unknown fields are 400
 - `GET /healthz` trivial liveness; `GET /readyz` proves redis
 - `POST /webhooks/:esp` stub until layer 11 (bounce/complaint -> suppression)
-- queue dashboard (bull-board) is a separate app: infra-mail-queue-dashboard,
-  read-only, basic auth, port-forward only
+- queue dashboard: bull-board co-located on the mail VM (10.10.0.150:3000),
+  read-only, basic auth, VPN-only
 
 Deploy: CI builds + pushes the image and bumps the chart tag; argo pulls
 (deploy model: ADR 0011).

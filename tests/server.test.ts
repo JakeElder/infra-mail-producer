@@ -1,12 +1,24 @@
 import { describe, expect, test } from "bun:test";
-import { makeApp, type ServerDeps } from "../src/server";
-import type { SendBody } from "../src/lib/schema";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import { context, propagation, trace } from "@opentelemetry/api";
+import { W3CTraceContextPropagator } from "@opentelemetry/core";
+import { TracerProvider } from "@opentelemetry/sdk-trace";
+import type { JobData } from "../src/lib/schema";
+import type { ServerDeps } from "../src/server";
 
-const sent: SendBody[] = [];
+// A real provider with no exporter: spans record and context flows, so
+// propagation is genuinely exercised; nothing leaves the process.
+trace.setGlobalTracerProvider(new TracerProvider());
+context.setGlobalContextManager(new AsyncLocalStorageContextManager());
+propagation.setGlobalPropagator(new W3CTraceContextPropagator());
+
+const { makeApp } = await import("../src/server");
+
+const sent: JobData[] = [];
 
 const deps: ServerDeps = {
   queue: {
-    add: async (_name: string, data: SendBody) => {
+    add: async (_name: string, data: JobData) => {
       sent.push(data);
       return { id: "1" };
     },
@@ -21,12 +33,13 @@ const deps: ServerDeps = {
 };
 
 const app = makeApp(deps);
-const send = (body: unknown, token = "test-token") =>
+const send = (body: unknown, token = "test-token", extraHeaders = {}) =>
   app.request("/send", {
     method: "POST",
     headers: {
       authorization: `Bearer ${token}`,
       "content-type": "application/json",
+      ...extraHeaders,
     },
     body: JSON.stringify(body),
   });
@@ -83,5 +96,29 @@ describe("app", () => {
     const res = await send({ ...valid, tag: "2pm-web:verification:abc" });
     expect(res.status).toBe(200);
     expect(sent[0].tag).toBe("2pm-web:verification:abc");
+  });
+
+  test("threads the caller's trace context into the job payload", async () => {
+    await trace.getTracer("test").startActiveSpan("caller", async (parent) => {
+      const headers: Record<string, string> = {};
+      propagation.inject(context.active(), headers);
+      sent.length = 0;
+      const res = await send(valid, "test-token", headers);
+      expect(res.status).toBe(200);
+      // the enqueue span is a child of the caller: same trace id, and the
+      // carrier rides in the job, not the client body schema
+      const tp = sent[0]._trace?.traceparent ?? "";
+      expect(tp.startsWith(`00-${parent.spanContext().traceId}-`)).toBe(true);
+    });
+  });
+
+  test("stamps the enqueue span's context with no inbound trace", async () => {
+    sent.length = 0;
+    await send(valid);
+    // no traceparent header: the enqueue span starts a fresh trace, and
+    // the carrier still rides the job so the worker continues it
+    expect(sent[0]._trace?.traceparent ?? "").toMatch(
+      /^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/,
+    );
   });
 });

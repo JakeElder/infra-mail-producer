@@ -1,5 +1,5 @@
 import { Queue } from "bullmq";
-import type { SendBody } from "./schema";
+import type { JobData } from "./schema";
 
 // maxRetriesPerRequest: null - the ioredis default crash-loops workers
 // through any redis restart. Only host/port/password are parsed: the
@@ -17,7 +17,7 @@ export function redisConnection(redisUrl: string) {
 // attempts>1 makes at-least-once real; retention bounds job history so the
 // noeviction redis cannot fill with it.
 export function makeQueue(connection: ReturnType<typeof redisConnection>) {
-  return new Queue<SendBody>("mail", {
+  return new Queue<JobData>("mail", {
     connection,
     defaultJobOptions: {
       attempts: 3,
