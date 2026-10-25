@@ -29,9 +29,15 @@ spec:
       containers:
         - name: {{ .Chart.Name }}
           image: "{{ .Values.image.repository }}:{{ $tag }}"
-          {{- with .Values.envFrom }}
-          envFrom: {{- toYaml . | nindent 12 }}
-          {{- end }}
+          env:
+            {{- with .Values.env }}{{ toYaml . | nindent 12 }}{{- end }}
+            {{- range .Values.secretEnv }}
+            - name: {{ .name }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .secret }}
+                  key: {{ .name }}
+            {{- end }}
           {{- with .Values.resources }}
           resources: {{- toYaml . | nindent 12 }}
           {{- end }}

@@ -5,11 +5,28 @@ image:
 imagePullSecrets:
   - name: gitea-registry
 
-envFrom:
-  - secretRef:
-      name: mail-queue-env
-  - secretRef:
-      name: mail-producer-env
+# the *-env keys the app consumes, injected one secretKeyRef each so the
+# manifest names the contract rather than envFrom-ing whole secrets
+secretEnv:
+  - name: REDIS_URL
+    secret: mail-queue-env
+  - name: MAILER_TOKEN
+    secret: mail-producer-env
+  - name: MAILPACE_USERNAME
+    secret: mail-producer-env
+  - name: MAILPACE_PASSWORD
+    secret: mail-producer-env
+  - name: KING_SMTP_USERNAME
+    secret: mail-producer-env
+  - name: KING_SMTP_PASSWORD
+    secret: mail-producer-env
+
+# non-secret config; only secret-bearing values go in the *-env secrets
+env:
+  - name: OTEL_ENABLED
+    value: "true"
+  - name: OTEL_EXPORTER_OTLP_ENDPOINT
+    value: "http://10.10.0.141:4318"
 
 replicas: 1
 

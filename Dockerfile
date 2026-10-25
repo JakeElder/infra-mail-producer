@@ -1,7 +1,7 @@
 FROM oven/bun:1.4.3
 WORKDIR /app
 COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile
+RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
 COPY tsconfig.json ./
 COPY src ./src
 USER nobody
