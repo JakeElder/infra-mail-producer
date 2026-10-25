@@ -1,7 +1,0 @@
-name: "infra-mail-producer"
-tmux_options: -L infra-mail-producer
-
-windows:
-  - Vim: vim
-  - Terminal:
-  - Server: bun run dev
