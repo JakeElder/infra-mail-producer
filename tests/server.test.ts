@@ -1,16 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { context, propagation, trace } from "@opentelemetry/api";
-import { W3CTraceContextPropagator } from "@opentelemetry/core";
-import { TracerProvider } from "@opentelemetry/sdk-trace";
+import "./tracing";
 import type { JobData } from "../src/lib/schema";
 import type { ServerDeps } from "../src/server";
-
-// A real provider with no exporter: spans record and context flows, so
-// propagation is genuinely exercised; nothing leaves the process.
-trace.setGlobalTracerProvider(new TracerProvider());
-context.setGlobalContextManager(new AsyncLocalStorageContextManager());
-propagation.setGlobalPropagator(new W3CTraceContextPropagator());
 
 const { makeApp } = await import("../src/server");
 
