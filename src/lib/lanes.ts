@@ -1,5 +1,6 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import { config } from "./config";
+import { smtpError } from "./errors";
 import type { LaneName } from "./schema";
 
 export type Lane = {
@@ -35,4 +36,21 @@ export const lanes: Record<LaneName, Lane> = {
       },
     }),
   },
+};
+
+/** Translate provider failures without retaining envelopes or response text. */
+export const sendLaneMail = async (
+  lane: LaneName,
+  message: Parameters<Transporter["sendMail"]>[0],
+): Promise<{ messageId: string }> => {
+  try {
+    const info = await lanes[lane].transport.sendMail(message);
+    return { messageId: String(info.messageId) };
+  } catch (err) {
+    throw smtpError(err);
+  }
+};
+
+export const closeLanes = (): void => {
+  for (const lane of Object.values(lanes)) lane.transport.close();
 };

@@ -1,0 +1,108 @@
+import { bool, cleanEnv, port, str, type ValidatorSpec } from "envalid";
+
+const maskDsn = (value: string): string =>
+  value.replace(/(\/\/[^:/]*:)[^@]*@/, "$1****@");
+const maskToken = (value: string): string => `[set, ${value.length} chars]`;
+
+/** Env validators and display masking share one declaration site. */
+export const SPEC = {
+  REDIS_URL: { validator: str(), mask: maskDsn },
+  MAILER_TOKEN: { validator: str(), mask: maskToken },
+  MAILPACE_USERNAME: { validator: str(), mask: maskToken },
+  MAILPACE_PASSWORD: { validator: str(), mask: maskToken },
+  KING_SMTP_USERNAME: { validator: str(), mask: maskToken },
+  KING_SMTP_PASSWORD: { validator: str(), mask: maskToken },
+  OTEL_ENABLED: { validator: bool({ default: false }) },
+  OTEL_SERVICE_NAME: { validator: str({ default: "infra-mail-producer" }) },
+  OTEL_EXPORTER_OTLP_ENDPOINT: { validator: str() },
+  OTEL_RESOURCE_ATTRIBUTES: { validator: str({ default: "" }) },
+  PORT: { validator: port({ default: 8080 }) },
+  LOG_LEVEL: { validator: str({ default: "info" }) },
+} satisfies Record<
+  string,
+  { validator: ValidatorSpec<unknown>; mask?: (value: string) => string }
+>;
+
+export const VALIDATORS = Object.fromEntries(
+  Object.entries(SPEC).map(([key, entry]) => [key, entry.validator]),
+) as { [K in keyof typeof SPEC]: (typeof SPEC)[K]["validator"] };
+
+export type EnvReportRow = {
+  key: string;
+  display: string;
+  source: "env" | "default" | "missing";
+};
+export type EnvReport = { ok: boolean; rows: EnvReportRow[]; errors: string[] };
+
+/** Build a masked report without throwing, even when validation fails. */
+export const buildEnvReport = (
+  env: Record<string, string | undefined> = process.env,
+): EnvReport => {
+  const errors: string[] = [];
+  try {
+    cleanEnv(env, VALIDATORS, {
+      reporter: ({ errors: errs }) => {
+        const messages = Object.entries(errs).map(([key, err]) => {
+          const detail =
+            err instanceof Error && err.constructor.name === "EnvMissingError"
+              ? "required but not set"
+              : err instanceof Error
+                ? err.message
+                : String(err);
+          return `${key}: ${detail}`;
+        });
+        if (messages.length > 0) throw new Error(messages.join("; "));
+      },
+    });
+  } catch (err) {
+    errors.push(err instanceof Error ? err.message : String(err));
+  }
+
+  const rows = Object.entries(SPEC).map(([key, entry]) => {
+    const mask = (entry as { mask?: (value: string) => string }).mask;
+    if (env[key] !== undefined && env[key] !== "") {
+      const value = env[key]!;
+      return {
+        key,
+        display: mask ? mask(value) : value,
+        source: "env" as const,
+      };
+    }
+    let fallback: unknown;
+    try {
+      fallback = cleanEnv(
+        {},
+        { [key]: entry.validator },
+        { reporter: () => {} },
+      )[key];
+    } catch {
+      fallback = undefined;
+    }
+    if (fallback !== undefined) {
+      return {
+        key,
+        display: String(fallback),
+        source: "default" as const,
+      };
+    }
+    return { key, display: "(not set)", source: "missing" as const };
+  });
+  return { ok: errors.length === 0, rows, errors };
+};
+
+export const renderEnvReport = (
+  report: EnvReport,
+  opts: { color?: boolean } = {},
+): string => {
+  const paint = (value: string, code: number): string =>
+    opts.color ? `\x1b[${code}m${value}\x1b[0m` : value;
+  const width = Math.max(...report.rows.map((row) => row.key.length));
+  return report.rows
+    .map((row) => {
+      const line = `${row.key.padEnd(width)}  ${row.source.padEnd(7)}  ${row.display}`;
+      if (row.source === "env") return paint(line, 34);
+      if (row.source === "default") return paint(line, 90);
+      return paint(line, 31);
+    })
+    .join("\n");
+};

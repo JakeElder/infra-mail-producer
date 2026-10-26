@@ -1,0 +1,50 @@
+import { describe, expect, test } from "bun:test";
+import { buildEnvReport, renderEnvReport } from "../src/lib/env";
+
+const VALID = {
+  REDIS_URL: "redis://:secret@10.10.0.150:6379",
+  MAILER_TOKEN: "mailer-secret",
+  MAILPACE_USERNAME: "mailpace-user",
+  MAILPACE_PASSWORD: "mailpace-pass",
+  KING_SMTP_USERNAME: "king-user",
+  KING_SMTP_PASSWORD: "king-pass",
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://10.10.0.141:4318",
+};
+
+describe("env report", () => {
+  test("masks credentials and materializes defaults", () => {
+    const report = buildEnvReport(VALID);
+    const rows = Object.fromEntries(report.rows.map((row) => [row.key, row]));
+    expect(report.ok).toBe(true);
+    expect(rows.REDIS_URL.display).toBe("redis://:****@10.10.0.150:6379");
+    expect(rows.MAILER_TOKEN.display).toBe("[set, 13 chars]");
+    expect(rows.MAILPACE_PASSWORD.display).toBe("[set, 13 chars]");
+    expect(rows.PORT).toEqual({
+      key: "PORT",
+      display: "8080",
+      source: "default",
+    });
+    expect(rows.LOG_LEVEL.display).toBe("info");
+    expect(rows.OTEL_RESOURCE_ATTRIBUTES.display).toBe("");
+  });
+
+  test("reports missing values without throwing or leaking secrets", () => {
+    const report = buildEnvReport({});
+    expect(report.ok).toBe(false);
+    expect(report.rows.find((row) => row.key === "REDIS_URL")?.source).toBe(
+      "missing",
+    );
+    const output = renderEnvReport(buildEnvReport(VALID));
+    for (const secret of [
+      "secret",
+      "mailer-secret",
+      "mailpace-user",
+      "mailpace-pass",
+      "king-user",
+      "king-pass",
+    ]) {
+      expect(output).not.toContain(secret);
+    }
+    expect(output).toContain("redis://:****@10.10.0.150:6379");
+  });
+});

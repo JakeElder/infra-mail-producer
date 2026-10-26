@@ -1,35 +1,80 @@
 import { createRequire } from "node:module";
-import { pino } from "pino";
 import { config } from "./lib/config";
+import { errorClass } from "./lib/errors";
+import { closeLanes } from "./lib/lanes";
+import { Logger } from "./lib/log";
 import { redisConnection, makeQueue } from "./lib/queue";
 import { makeApp } from "./server";
 import { makeWorker } from "./worker";
+import { shutdownTelemetry } from "./instrument";
 
-// ioredis loads via require so the otel ioredis instrumentation patches it:
-// an ESM import of a CJS package bypasses the loader hook on both bun and
-// node. bullmq's internal ioredis is CJS-required by bullmq, already patched.
+// ioredis loads through require so the otel patch sees the real CJS module.
 const { Redis } = createRequire(import.meta.url)(
   "ioredis",
 ) as typeof import("ioredis");
 
-// Composition root: every dependency is built here and injected; modules
-// below are pure and take their deps. Tracing boots via --preload
-// (src/instrument.ts), not here.
-const log = pino();
 const connection = redisConnection(config.REDIS_URL);
 const queue = makeQueue(connection);
 const store = new Redis(config.REDIS_URL);
-
+const log = Logger;
 const app = makeApp({ queue, store, token: config.MAILER_TOKEN, log });
 const server = Bun.serve({ port: config.PORT, fetch: app.fetch });
-
 const worker = makeWorker({ connection, store, log });
 
-process.on("SIGTERM", async () => {
-  // drain in-flight sends; a rollout must not SIGKILL mid-SMTP
-  await worker.close();
-  server.stop();
-  process.exit(0);
+queue.on("error", (err) => {
+  Logger.event("redis.connection.failed", {
+    err: "REDIS_ERROR",
+    cause: errorClass(err),
+    stage: "queue",
+  });
+});
+store.on("error", (err) => {
+  Logger.event("redis.connection.failed", {
+    err: "REDIS_ERROR",
+    cause: errorClass(err),
+    stage: "store",
+  });
 });
 
-log.info({ port: config.PORT }, "infra-mail-producer up");
+let shuttingDown = false;
+const shutdown = async (): Promise<void> => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  let failed = false;
+  const timeout = setTimeout(() => {
+    Logger.event("process.shutdown.failed", {
+      err: "SHUTDOWN_TIMEOUT",
+      stage: "timeout",
+      cause: "TimeoutError",
+    });
+    process.exit(1);
+  }, 10_000);
+  const stage = async (name: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (err) {
+      failed = true;
+      Logger.event("process.shutdown.failed", {
+        err: "SHUTDOWN_FAILED",
+        stage: name,
+        cause: errorClass(err),
+      });
+    }
+  };
+  // Intake stops first; telemetry stays alive until every resource closes.
+  await stage("http", () => server.stop());
+  await stage("queue", () => queue.close());
+  await stage("worker", () => worker.close());
+  await stage("smtp", async () => closeLanes());
+  await stage("redis", async () => {
+    await store.quit();
+  });
+  await stage("logger", () => Logger.flush());
+  await stage("otel", shutdownTelemetry);
+  clearTimeout(timeout);
+  process.exit(failed ? 1 : 0);
+};
+process.on("SIGTERM", () => void shutdown());
+process.on("SIGINT", () => void shutdown());
+
+Logger.info({ port: config.PORT }, "infra-mail-producer up");

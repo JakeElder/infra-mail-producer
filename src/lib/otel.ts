@@ -6,6 +6,7 @@ import {
   SpanStatusCode,
   type Tracer,
 } from "@opentelemetry/api";
+import { AppError } from "./errors";
 
 // No-op ProxyTracer until the preloaded SDK (src/instrument.ts) registers,
 // so callers never branch on OTEL_ENABLED.
@@ -58,7 +59,9 @@ export const wrapFetch = (): void => {
           }
           return res;
         } catch (err) {
-          span.recordException(err as Error);
+          span.recordException(
+            err instanceof AppError ? err : new Error("UNEXPECTED_FAILURE"),
+          );
           span.setStatus({ code: SpanStatusCode.ERROR });
           throw err;
         } finally {

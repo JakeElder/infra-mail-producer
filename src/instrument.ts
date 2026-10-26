@@ -1,32 +1,101 @@
 import { diag, DiagConsoleLogger, DiagLogLevel } from "@opentelemetry/api";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { IORedisInstrumentation } from "@opentelemetry/instrumentation-ioredis";
-import { resourceFromAttributes } from "@opentelemetry/resources";
+import { PinoInstrumentation } from "@opentelemetry/instrumentation-pino";
+import {
+  envDetector,
+  hostDetector,
+  processDetector,
+  resourceFromAttributes,
+} from "@opentelemetry/resources";
 import { NodeSDK } from "@opentelemetry/sdk-node";
-import { pino } from "pino";
 import { wrapFetch } from "./lib/otel";
 import { config } from "./lib/config";
+import { buildEnvReport } from "./lib/env";
+import { Logger } from "./lib/log";
 
-// Preloaded ahead of the app (bun --preload): the SDK registers before any
-// app module loads. start() installs the global provider, ALS context
-// manager, and W3C propagator - all three are required for inject/extract
-// to work. Export failures are silent without a diag logger.
+// Preload registers providers before any app module initializes a driver.
+let sdk: NodeSDK | undefined;
 if (config.OTEL_ENABLED) {
   diag.setLogger(new DiagConsoleLogger(), DiagLogLevel.ERROR);
   wrapFetch();
-  new NodeSDK({
+  sdk = new NodeSDK({
     resource: resourceFromAttributes({
       "service.name": config.OTEL_SERVICE_NAME,
+      "deployment.environment.name": process.env.NODE_ENV ?? "development",
+      "oo.stream": "apps",
     }),
+    // Later detectors win, so explicit env resource attributes are last.
+    resourceDetectors: [hostDetector, processDetector, envDetector],
     traceExporter: new OTLPTraceExporter({
       url: `${config.OTEL_EXPORTER_OTLP_ENDPOINT}/v1/traces`,
     }),
-    // requireParentSpan: bullmq's constant poll commands carry no parent
-    // and must not spam traces; in-span commands (suppression checks) do
-    instrumentations: [new IORedisInstrumentation({ requireParentSpan: true })],
-  }).start();
-  pino().info(
+    // requireParentSpan avoids a trace for every BullMQ polling command.
+    instrumentations: [
+      new IORedisInstrumentation({
+        requireParentSpan: true,
+        // Command args contain recipients and complete queue jobs.
+        dbStatementSerializer: (command) => command,
+      }),
+      new PinoInstrumentation(),
+    ],
+  });
+  sdk.start();
+  Logger.info(
     { endpoint: config.OTEL_EXPORTER_OTLP_ENDPOINT },
     "otel traces enabled",
   );
 }
+
+export const shutdownTelemetry = async (): Promise<void> => {
+  if (sdk) await sdk.shutdown();
+};
+
+let fatalStarted = false;
+const fatal = (
+  event: "process.exception.fatal" | "process.promise.rejected",
+  err: unknown,
+): void => {
+  if (fatalStarted) return;
+  fatalStarted = true;
+  process.exitCode = 1;
+  const timeout = setTimeout(() => process.exit(1), 3_000);
+  const done = () => {
+    clearTimeout(timeout);
+    process.exit(1);
+  };
+  try {
+    Logger.event(event, { err: "UNEXPECTED_FAILURE" });
+  } catch {
+    // logging failure cannot prevent the fatal exit
+  }
+  const flushAndExit = async () => {
+    try {
+      await Logger.flush();
+    } catch {
+      // the bounded fatal exit still takes precedence
+    }
+    await shutdownTelemetry();
+    done();
+  };
+  void flushAndExit();
+};
+
+process.on("uncaughtException", (err) => fatal("process.exception.fatal", err));
+process.on("unhandledRejection", (err) =>
+  fatal("process.promise.rejected", err),
+);
+
+const report = buildEnvReport();
+Logger.info(
+  {
+    port: config.PORT,
+    env: Object.fromEntries(
+      report.rows.map((row) => [
+        row.key,
+        { value: row.display, source: row.source },
+      ]),
+    ),
+  },
+  "starting",
+);

@@ -1,9 +1,17 @@
-import { SpanStatusCode, SpanKind } from "@opentelemetry/api";
+import { SpanKind } from "@opentelemetry/api";
 import { Worker } from "bullmq";
 import type { Redis } from "ioredis";
-import type { Logger } from "pino";
+import type { Logger } from "./lib/log";
+import { logFailure, recordFailure } from "./lib/failure";
+import {
+  AppError,
+  ErrorCode,
+  errorClass,
+  jobError,
+  smtpError,
+} from "./lib/errors";
 import type { redisConnection } from "./lib/queue";
-import { lanes } from "./lib/lanes";
+import { lanes, sendLaneMail } from "./lib/lanes";
 import { isSuppressed } from "./lib/suppression";
 import type { JobData } from "./lib/schema";
 import { context, propagation, tracer } from "./lib/otel";
@@ -11,7 +19,7 @@ import { context, propagation, tracer } from "./lib/otel";
 export type WorkerDeps = {
   connection: ReturnType<typeof redisConnection>;
   store: Pick<Redis, "sismember">;
-  log: Pick<Logger, "info" | "error">;
+  log: Pick<typeof Logger, "event">;
 };
 
 export function makeWorker({ connection, store, log }: WorkerDeps) {
@@ -19,41 +27,80 @@ export function makeWorker({ connection, store, log }: WorkerDeps) {
     "mail",
     async (job) => {
       const { lane, to, subject, html, tag, _trace } = job.data;
-      // continue the trace the enqueue stamped into the job payload
+      const jobId = String(job.id);
+      const attempt = job.attemptsMade + 1;
+      const maxAttempts = job.opts.attempts ?? 1;
       const carried = propagation.extract(context.active(), _trace ?? {});
       return context.with(carried, () =>
         tracer.startActiveSpan(
           "send.process",
           { kind: SpanKind.CONSUMER },
           async (span) => {
+            span.setAttribute("mail.job.id", jobId);
+            span.setAttribute("mail.lane", lane);
+            span.setAttribute("mail.attempt", attempt);
             try {
-              // a bounce landing between enqueue and process must not send
-              if (await isSuppressed(store, to)) return;
+              // A bounce landing between enqueue and process must not send.
+              let suppressed: boolean;
+              try {
+                suppressed = await isSuppressed(store, to);
+              } catch (err) {
+                throw new AppError(ErrorCode.WORKER_SUPPRESSION_FAILED, {
+                  cause: errorClass(err),
+                });
+              }
+              if (suppressed) {
+                log.event("mail.send.suppressed", {
+                  stage: "process",
+                  lane,
+                  jobId,
+                  attempt,
+                });
+                return;
+              }
               await tracer.startActiveSpan(
                 "smtp.send",
                 { kind: SpanKind.CLIENT },
                 async (inner) => {
                   try {
-                    const info = await lanes[lane].transport.sendMail({
+                    const info = await sendLaneMail(lane, {
                       from: lanes[lane].from,
                       replyTo: lanes[lane].replyTo,
                       to,
                       subject,
                       html,
-                      // MailPace tags ride as an SMTP header and echo back on webhooks
                       ...(tag ? { headers: { "X-MailPace-Tags": tag } } : {}),
                     });
-                    // messageId is the layer-12 trace link - webhook events carry it
-                    log.info({ lane, to, messageId: info.messageId }, "sent");
+                    log.event("mail.send.sent", {
+                      jobId,
+                      lane,
+                      messageId: info.messageId,
+                      attempt,
+                    });
+                  } catch (err) {
+                    const failure = smtpError(err);
+                    recordFailure(inner, failure);
+                    throw failure;
                   } finally {
                     inner.end();
                   }
                 },
               );
             } catch (err) {
-              span.recordException(err as Error);
-              span.setStatus({ code: SpanStatusCode.ERROR });
-              throw err;
+              const failure = jobError(err);
+              recordFailure(span, failure);
+              logFailure(
+                failure,
+                {
+                  jobId,
+                  lane,
+                  attempt,
+                  maxAttempts,
+                  willRetry: attempt < maxAttempts,
+                },
+                log,
+              );
+              throw failure;
             } finally {
               span.end();
             }
@@ -64,12 +111,12 @@ export function makeWorker({ connection, store, log }: WorkerDeps) {
     { connection, concurrency: 5 },
   );
 
-  worker.on("failed", (job, err) =>
-    log.error(
-      { err, jobId: job?.id, attemptsMade: job?.attemptsMade },
-      "job failed",
-    ),
-  );
+  worker.on("error", (err) => {
+    log.event("mail.worker.failed", {
+      err: "WORKER_ERROR",
+      cause: errorClass(err),
+    });
+  });
 
   return worker;
 }

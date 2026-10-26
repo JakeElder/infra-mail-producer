@@ -1,16 +1,25 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, beforeEach, mock, test } from "bun:test";
 import { context, propagation, trace } from "@opentelemetry/api";
 import "./tracing";
+import { ErrorCode } from "../src/lib/errors";
+import type { EventName } from "../src/lib/events";
 import type { JobData } from "../src/lib/schema";
 import type { ServerDeps } from "../src/server";
+
+mock.module("../src/lib/config", () => ({
+  config: { LOG_LEVEL: "info" },
+}));
 
 const { makeApp } = await import("../src/server");
 
 const sent: JobData[] = [];
+const events: { name: EventName; payload: unknown }[] = [];
+let enqueueError: Error | null;
 
 const deps: ServerDeps = {
   queue: {
     add: async (_name: string, data: JobData) => {
+      if (enqueueError) throw enqueueError;
       sent.push(data);
       return { id: "1" };
     },
@@ -21,10 +30,19 @@ const deps: ServerDeps = {
       member === "bounced@x.io" ? 1 : 0,
   },
   token: "test-token",
-  log: { error: () => {} },
+  log: {
+    event: (name: EventName, payload: object) => {
+      events.push({ name, payload });
+    },
+  } as ServerDeps["log"],
 };
 
 const app = makeApp(deps);
+
+beforeEach(() => {
+  events.length = 0;
+  enqueueError = null;
+});
 const send = (body: unknown, token = "test-token", extraHeaders = {}) =>
   app.request("/send", {
     method: "POST",
@@ -60,6 +78,23 @@ describe("app", () => {
     expect((await send({ ...valid, to: "bounced@x.io" })).status).toBe(422);
   });
 
+  test("queue failures are sanitized and emit the registered event", async () => {
+    enqueueError = new Error("redis secret details");
+    const res = await send(valid);
+    expect(res.status).toBe(503);
+    expect(await res.text()).toBe("queue unavailable");
+    expect(events.at(-1)).toMatchObject({
+      name: "mail.enqueue.failed",
+      payload: {
+        code: ErrorCode.QUEUE_ADD_FAILED,
+        operation: "queue.add",
+        cause: "Error",
+      },
+    });
+    expect(JSON.stringify(events)).not.toContain("redis secret details");
+    expect(JSON.stringify(events)).not.toContain("a@b.io");
+  });
+
   test("send without html is 400", async () => {
     const { html: _html, ...noHtml } = valid;
     expect((await send(noHtml)).status).toBe(400);
@@ -78,6 +113,7 @@ describe("app", () => {
     sent.length = 0;
     const res = await send(valid);
     expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ queued: true, jobId: "1" });
     expect(sent).toHaveLength(1);
     expect(sent[0].to).toBe("a@b.io");
     expect(sent[0].tag).toBeUndefined();

@@ -1,30 +1,30 @@
-import { SpanStatusCode, SpanKind } from "@opentelemetry/api";
+import { SpanKind } from "@opentelemetry/api";
 import { Hono } from "hono";
 import pTimeout from "p-timeout";
 import { bearerAuth } from "hono/bearer-auth";
 import { tbValidator } from "@hono/typebox-validator";
 import type { Redis } from "ioredis";
-import type { Logger } from "pino";
+import type { Logger } from "./lib/log";
+import { httpFailure, recordFailure } from "./lib/failure";
+import { queueError } from "./lib/errors";
 import { isSuppressed } from "./lib/suppression";
-import { sendBodySchema, type JobData, type SendBody } from "./lib/schema";
+import { sendBodySchema, type JobData } from "./lib/schema";
 import { context, propagation, tracer } from "./lib/otel";
 
-// Structural minimums: fakes in tests satisfy these without casts
 export type ServerDeps = {
-  queue: { add: (name: string, data: JobData) => Promise<unknown> };
+  queue: {
+    add: (name: string, data: JobData) => Promise<{ id?: string | number }>;
+  };
   store: Pick<Redis, "ping" | "sismember">;
   token: string;
-  log: Pick<Logger, "error">;
+  log: Pick<typeof Logger, "event">;
 };
 
-// ioredis retries a dead host forever; every redis call in the request path
-// fails fast instead of holding the request open.
+// Redis calls in the request path fail fast rather than holding it open.
 export function makeApp({ queue, store, token, log }: ServerDeps) {
   const app = new Hono();
 
-  // liveness is trivial by design; readiness must prove the queue
   app.get("/healthz", (c) => c.text("ok"));
-
   app.get("/readyz", async (c) => {
     try {
       await pTimeout(store.ping(), {
@@ -43,8 +43,6 @@ export function makeApp({ queue, store, token, log }: ServerDeps) {
     tbValidator("json", sendBodySchema),
     async (c) => {
       const body = c.req.valid("json");
-      // Continue the caller's trace; absent a traceparent this starts a
-      // fresh trace, so senders need no instrumentation.
       const inbound = propagation.extract(
         context.active(),
         Object.fromEntries(c.req.raw.headers.entries()),
@@ -54,40 +52,52 @@ export function makeApp({ queue, store, token, log }: ServerDeps) {
           "send.enqueue",
           { kind: SpanKind.SERVER },
           async (span) => {
+            let operation: "suppression.check" | "queue.add" =
+              "suppression.check";
             try {
               if (
                 await pTimeout(isSuppressed(store, body.to), {
                   milliseconds: 1_000,
                   message: "suppression check timeout",
                 })
-              )
+              ) {
+                log.event("mail.send.suppressed", {
+                  stage: "enqueue",
+                  lane: body.lane,
+                });
                 return c.text("suppressed", 422);
-              // the queue is the process boundary: stamp the carrier into
-              // the job so the worker continues the same trace
+              }
+              operation = "queue.add";
               const carrier: Record<string, string> = {};
               propagation.inject(context.active(), carrier);
-              await pTimeout(queue.add("send", { ...body, _trace: carrier }), {
-                milliseconds: 2_000,
-                message: "enqueue timeout",
+              const job = await pTimeout(
+                queue.add("send", { ...body, _trace: carrier }),
+                { milliseconds: 2_000, message: "enqueue timeout" },
+              );
+              if (job.id === undefined) throw new Error("missing job id");
+              const jobId = String(job.id);
+              span.setAttribute("mail.job.id", jobId);
+              span.setAttribute("mail.lane", body.lane);
+              log.event("mail.enqueue.accepted", {
+                jobId,
+                lane: body.lane,
               });
+              return c.json({ queued: true, jobId });
             } catch (err) {
-              span.recordException(err as Error);
-              span.setStatus({ code: SpanStatusCode.ERROR });
-              log.error({ err }, "enqueue failed");
-              return c.text("queue unavailable", 503);
+              const failure = queueError(operation, err);
+              recordFailure(span, failure);
+              const response = httpFailure(failure, log);
+              return c.text(response.message, response.status);
             } finally {
               span.end();
             }
-            return c.json({ queued: true }); // 200 = accepted, never sent inline
           },
         ),
       );
     },
   );
 
-  // stub: parse bounce/complaint -> suppress(), per-ESP verification
-  // when layer 11 lands for real
+  // Reserved for per-ESP verified bounce/complaint ingress.
   app.post("/webhooks/:esp", (c) => c.json({ ok: true }));
-
   return app;
 }
