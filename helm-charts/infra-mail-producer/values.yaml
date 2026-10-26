@@ -23,6 +23,8 @@ secretEnv:
 
 # non-secret config; only secret-bearing values go in the *-env secrets
 env:
+  - name: TZ
+    value: "Asia/Bangkok"
   - name: OTEL_ENABLED
     value: "true"
   - name: OTEL_EXPORTER_OTLP_ENDPOINT
