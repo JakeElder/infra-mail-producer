@@ -67,6 +67,10 @@ job; the worker extracts it and continues the same trace. Keep
 `requireParentSpan` enabled so BullMQ polling does not create unrelated
 Redis traces.
 
+Each lane uses a pooled SMTP transport with up to 5 connections and 100
+messages per connection. Startup emits `smtp.pool.configured` per lane with
+the lane and pool bounds; `smtp.send` remains the per-attempt latency span.
+
 ## Logging and PII
 
 Stdout is human-readable pino-pretty. The structured record ships via OTLP

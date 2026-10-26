@@ -53,6 +53,15 @@ export const EVENTS = {
       attempt: number;
     },
   },
+  "smtp.pool.configured": {
+    level: "info",
+    message: "smtp pool configured",
+    payload: {} as {
+      lane: LaneName;
+      maxConnections: number;
+      maxMessages: number;
+    },
+  },
   "mail.job.failed": {
     level: "error",
     message: "mail job failed",

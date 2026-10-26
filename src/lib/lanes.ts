@@ -1,6 +1,7 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import { config } from "./config";
 import { smtpError } from "./errors";
+import { Logger } from "./log";
 import type { LaneName } from "./schema";
 
 export type Lane = {
@@ -11,29 +12,46 @@ export type Lane = {
 
 // The two lanes, ready to send. Adding an ESP or app: an entry here, a
 // literal in schema.ts laneSchema, two credential keys in config.ts.
+// Pooled so a connection's handshake and AUTH cost is paid once per 100
+// messages, not once per send.
+const pooled = (
+  lane: LaneName,
+  host: string,
+  auth: { user: string; pass: string },
+) => {
+  const maxConnections = 5;
+  const maxMessages = 100;
+  const transport = nodemailer.createTransport({
+    host,
+    port: 587,
+    pool: true,
+    maxConnections,
+    maxMessages,
+    auth,
+  });
+  Logger.event("smtp.pool.configured", {
+    lane,
+    maxConnections,
+    maxMessages,
+  });
+  return transport;
+};
+
 export const lanes: Record<LaneName, Lane> = {
   mailpace: {
     from: "2pm <auto@2pm.io>",
     replyTo: "jake@2pm.io",
-    transport: nodemailer.createTransport({
-      host: "smtp.mailpace.com",
-      port: 587,
-      auth: {
-        user: config.MAILPACE_USERNAME,
-        pass: config.MAILPACE_PASSWORD,
-      },
+    transport: pooled("mailpace", "smtp.mailpace.com", {
+      user: config.MAILPACE_USERNAME,
+      pass: config.MAILPACE_PASSWORD,
     }),
   },
   king: {
     from: "2pm <auto@2pm.io>",
     replyTo: "jake@2pm.io",
-    transport: nodemailer.createTransport({
-      host: "kingmailer.org",
-      port: 587,
-      auth: {
-        user: config.KING_SMTP_USERNAME,
-        pass: config.KING_SMTP_PASSWORD,
-      },
+    transport: pooled("king", "kingmailer.org", {
+      user: config.KING_SMTP_USERNAME,
+      pass: config.KING_SMTP_PASSWORD,
     }),
   },
 };

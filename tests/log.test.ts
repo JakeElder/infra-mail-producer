@@ -15,6 +15,7 @@ test("Logger.event emits registered events through the real pino logger", () => 
     const { Logger } = await import("./src/lib/log.ts");
     Logger.event("mail.send.sent", { jobId: "job-1", lane: "mailpace", messageId: "m1", attempt: 1 });
     Logger.event("mail.job.failed", { err: "SMTP_SEND_FAILED", code: "SMTP_SEND_FAILED", jobId: "job-1", lane: "mailpace" });
+    Logger.event("smtp.pool.configured", { lane: "mailpace", maxConnections: 5, maxMessages: 100 });
   `;
   const proc = Bun.spawnSync(["bun", "--bun", "-e", script], {
     cwd: `${import.meta.dir}/..`,
@@ -29,6 +30,8 @@ test("Logger.event emits registered events through the real pino logger", () => 
   expect(stdout).toContain("mail job failed");
   expect(stdout).toContain("mail.send.sent");
   expect(stdout).toContain("mail.job.failed");
+  expect(stdout).toContain("smtp.pool.configured");
+  expect(stdout).toContain("smtp pool configured");
 });
 
 test("the fatal backstop reports unhandled rejections and exits nonzero", () => {
