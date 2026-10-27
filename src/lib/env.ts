@@ -7,7 +7,7 @@ const maskToken = (value: string): string => `[set, ${value.length} chars]`;
 /** Env validators and display masking share one declaration site. */
 export const SPEC = {
   REDIS_URL: { validator: str(), mask: maskDsn },
-  MAILER_TOKEN: { validator: str(), mask: maskToken },
+  BEARER_AUTH_TOKEN: { validator: str(), mask: maskToken },
   MAILPACE_USERNAME: { validator: str(), mask: maskToken },
   MAILPACE_PASSWORD: { validator: str(), mask: maskToken },
   KING_SMTP_USERNAME: { validator: str(), mask: maskToken },

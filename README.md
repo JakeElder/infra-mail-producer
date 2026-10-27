@@ -27,7 +27,7 @@ show only `[set, N chars]`.
 Required env:
 
 - `REDIS_URL`
-- `MAILER_TOKEN`
+- `BEARER_AUTH_TOKEN`
 - `MAILPACE_USERNAME`
 - `MAILPACE_PASSWORD`
 - `KING_SMTP_USERNAME`
@@ -50,7 +50,7 @@ report and exits nonzero.
 
 ## HTTP and queue contract
 
-- `POST /send` requires bearer `MAILER_TOKEN` and a TypeBox body of exactly
+- `POST /send` requires bearer `BEARER_AUTH_TOKEN` and a TypeBox body of exactly
   `{lane, to, subject, html}` plus an optional bounded `tag`.
 - Success returns `200` with `{queued: true, jobId}`. It never sends inline.
 - A suppressed recipient returns 422; queue/Redis failure returns a generic 503. Validation failures are 400 and bad auth is 401.

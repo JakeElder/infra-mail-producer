@@ -3,7 +3,7 @@ import { buildEnvReport, renderEnvReport } from "../src/lib/env";
 
 const VALID = {
   REDIS_URL: "redis://:secret@10.10.0.150:6379",
-  MAILER_TOKEN: "mailer-secret",
+  BEARER_AUTH_TOKEN: "mailer-secret",
   MAILPACE_USERNAME: "mailpace-user",
   MAILPACE_PASSWORD: "mailpace-pass",
   KING_SMTP_USERNAME: "king-user",
@@ -17,7 +17,7 @@ describe("env report", () => {
     const rows = Object.fromEntries(report.rows.map((row) => [row.key, row]));
     expect(report.ok).toBe(true);
     expect(rows.REDIS_URL.display).toBe("redis://:****@10.10.0.150:6379");
-    expect(rows.MAILER_TOKEN.display).toBe("[set, 13 chars]");
+    expect(rows.BEARER_AUTH_TOKEN.display).toBe("[set, 13 chars]");
     expect(rows.MAILPACE_PASSWORD.display).toBe("[set, 13 chars]");
     expect(rows.PORT).toEqual({
       key: "PORT",

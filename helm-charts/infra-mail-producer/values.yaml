@@ -10,7 +10,7 @@ imagePullSecrets:
 secretEnv:
   - name: REDIS_URL
     secret: mail-queue-env
-  - name: MAILER_TOKEN
+  - name: BEARER_AUTH_TOKEN
     secret: mail-producer-env
   - name: MAILPACE_USERNAME
     secret: mail-producer-env

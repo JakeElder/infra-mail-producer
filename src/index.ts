@@ -17,7 +17,7 @@ const connection = redisConnection(config.REDIS_URL);
 const queue = makeQueue(connection);
 const store = new Redis(config.REDIS_URL);
 const log = Logger;
-const app = makeApp({ queue, store, token: config.MAILER_TOKEN, log });
+const app = makeApp({ queue, store, token: config.BEARER_AUTH_TOKEN, log });
 const server = Bun.serve({ port: config.PORT, fetch: app.fetch });
 const worker = makeWorker({ connection, store, log });
 
