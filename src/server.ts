@@ -20,7 +20,7 @@ export type ServerDeps = {
   log: Pick<typeof Logger, "event">;
 };
 
-// Redis calls in the request path fail fast rather than holding it open.
+// Queue-store calls in the request path fail fast rather than holding it open.
 export function makeApp({ queue, store, token, log }: ServerDeps) {
   const app = new Hono();
 
@@ -33,7 +33,7 @@ export function makeApp({ queue, store, token, log }: ServerDeps) {
       });
       return c.text("ok");
     } catch {
-      return c.text("redis down", 503);
+      return c.text("queue store down", 503);
     }
   });
 

@@ -10,14 +10,14 @@ import {
   jobError,
   smtpError,
 } from "./lib/errors";
-import type { redisConnection } from "./lib/queue";
+import type { valkeyConnection } from "./lib/queue";
 import { lanes, sendLaneMail } from "./lib/lanes";
 import { isSuppressed } from "./lib/suppression";
 import type { JobData } from "./lib/schema";
 import { context, propagation, tracer } from "./lib/otel";
 
 export type WorkerDeps = {
-  connection: ReturnType<typeof redisConnection>;
+  connection: ReturnType<typeof valkeyConnection>;
   store: Pick<Redis, "sismember">;
   log: Pick<typeof Logger, "event">;
 };

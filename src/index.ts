@@ -3,7 +3,7 @@ import { config } from "./lib/config";
 import { errorClass } from "./lib/errors";
 import { closeLanes } from "./lib/lanes";
 import { Logger } from "./lib/log";
-import { redisConnection, makeQueue } from "./lib/queue";
+import { valkeyConnection, makeQueue } from "./lib/queue";
 import { makeApp } from "./server";
 import { makeWorker } from "./worker";
 import { shutdownTelemetry } from "./instrument";
@@ -13,24 +13,24 @@ const { Redis } = createRequire(import.meta.url)(
   "ioredis",
 ) as typeof import("ioredis");
 
-const connection = redisConnection(config.REDIS_URL);
+const connection = valkeyConnection(config.VALKEY_URL);
 const queue = makeQueue(connection);
-const store = new Redis(config.REDIS_URL);
+const store = new Redis(config.VALKEY_URL);
 const log = Logger;
 const app = makeApp({ queue, store, token: config.BEARER_AUTH_TOKEN, log });
 const server = Bun.serve({ port: config.PORT, fetch: app.fetch });
 const worker = makeWorker({ connection, store, log });
 
 queue.on("error", (err) => {
-  Logger.event("redis.connection.failed", {
-    err: "REDIS_ERROR",
+  Logger.event("valkey.connection.failed", {
+    err: "VALKEY_ERROR",
     cause: errorClass(err),
     stage: "queue",
   });
 });
 store.on("error", (err) => {
-  Logger.event("redis.connection.failed", {
-    err: "REDIS_ERROR",
+  Logger.event("valkey.connection.failed", {
+    err: "VALKEY_ERROR",
     cause: errorClass(err),
     stage: "store",
   });
@@ -66,7 +66,7 @@ const shutdown = async (): Promise<void> => {
   await stage("queue", () => queue.close());
   await stage("worker", () => worker.close());
   await stage("smtp", async () => closeLanes());
-  await stage("redis", async () => {
+  await stage("valkey", async () => {
     await store.quit();
   });
   await stage("logger", () => Logger.flush());

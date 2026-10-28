@@ -44,7 +44,7 @@ spec:
           ports:
             - containerPort: 8080
           # readiness proves the queue; liveness stays trivial on purpose -
-          # a redis blip must not restart the pod
+          # a queue-store blip must not restart the pod
           readinessProbe:
             httpGet:
               path: /readyz

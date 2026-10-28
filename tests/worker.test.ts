@@ -146,7 +146,7 @@ describe("worker", () => {
   });
 
   test("background worker errors have their own event", () => {
-    workerError?.(new Error("redis down"));
+    workerError?.(new Error("queue store down"));
     expect(events.at(-1)).toMatchObject({
       name: "mail.worker.failed",
       payload: { cause: "Error" },

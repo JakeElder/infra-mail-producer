@@ -79,7 +79,7 @@ describe("app", () => {
   });
 
   test("queue failures are sanitized and emit the registered event", async () => {
-    enqueueError = new Error("redis secret details");
+    enqueueError = new Error("valkey secret details");
     const res = await send(valid);
     expect(res.status).toBe(503);
     expect(await res.text()).toBe("queue unavailable");
@@ -91,7 +91,7 @@ describe("app", () => {
         cause: "Error",
       },
     });
-    expect(JSON.stringify(events)).not.toContain("redis secret details");
+    expect(JSON.stringify(events)).not.toContain("valkey secret details");
     expect(JSON.stringify(events)).not.toContain("a@b.io");
   });
 

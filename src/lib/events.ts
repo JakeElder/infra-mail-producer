@@ -72,9 +72,9 @@ export const EVENTS = {
     message: "mail worker failed",
     payload: {} as FailurePayload,
   },
-  "redis.connection.failed": {
+  "valkey.connection.failed": {
     level: "error",
-    message: "redis connection failed",
+    message: "valkey connection failed",
     payload: {} as FailurePayload,
   },
   "server.request.failed": {

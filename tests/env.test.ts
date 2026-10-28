@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { buildEnvReport, renderEnvReport } from "../src/lib/env";
 
 const VALID = {
-  REDIS_URL: "redis://:secret@10.10.0.150:6379",
+  VALKEY_URL: "redis://:secret@10.10.0.150:6379",
   BEARER_AUTH_TOKEN: "mailer-secret",
   MAILPACE_USERNAME: "mailpace-user",
   MAILPACE_PASSWORD: "mailpace-pass",
@@ -16,7 +16,7 @@ describe("env report", () => {
     const report = buildEnvReport(VALID);
     const rows = Object.fromEntries(report.rows.map((row) => [row.key, row]));
     expect(report.ok).toBe(true);
-    expect(rows.REDIS_URL.display).toBe("redis://:****@10.10.0.150:6379");
+    expect(rows.VALKEY_URL.display).toBe("redis://:****@10.10.0.150:6379");
     expect(rows.BEARER_AUTH_TOKEN.display).toBe("[set, 13 chars]");
     expect(rows.MAILPACE_PASSWORD.display).toBe("[set, 13 chars]");
     expect(rows.PORT).toEqual({
@@ -31,7 +31,7 @@ describe("env report", () => {
   test("reports missing values without throwing or leaking secrets", () => {
     const report = buildEnvReport({});
     expect(report.ok).toBe(false);
-    expect(report.rows.find((row) => row.key === "REDIS_URL")?.source).toBe(
+    expect(report.rows.find((row) => row.key === "VALKEY_URL")?.source).toBe(
       "missing",
     );
     const output = renderEnvReport(buildEnvReport(VALID));

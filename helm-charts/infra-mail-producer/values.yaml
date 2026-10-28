@@ -8,7 +8,7 @@ imagePullSecrets:
 # the *-env keys the app consumes, injected one secretKeyRef each so the
 # manifest names the contract rather than envFrom-ing whole secrets
 secretEnv:
-  - name: REDIS_URL
+  - name: VALKEY_URL
     secret: mail-queue-env
   - name: BEARER_AUTH_TOKEN
     secret: mail-producer-env

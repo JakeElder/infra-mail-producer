@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 const ENV = {
-  REDIS_URL: "redis://:secret@localhost:6379",
+  VALKEY_URL: "redis://:secret@localhost:6379",
   BEARER_AUTH_TOKEN: "test",
   MAILPACE_USERNAME: "test",
   MAILPACE_PASSWORD: "test",

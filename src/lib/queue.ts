@@ -2,10 +2,10 @@ import { Queue } from "bullmq";
 import type { JobData } from "./schema";
 
 // maxRetriesPerRequest: null - the ioredis default crash-loops workers
-// through any redis restart. Only host/port/password are parsed: the
-// provisioned redis is plain tcp + requirepass (roles/redis-mailer).
-export function redisConnection(redisUrl: string) {
-  const url = new URL(redisUrl);
+// through any queue-store restart. Only host/port/password are parsed: the
+// provisioned Valkey is plain tcp + requirepass (roles/valkey-mailer).
+export function valkeyConnection(valkeyUrl: string) {
+  const url = new URL(valkeyUrl);
   return {
     host: url.hostname,
     port: Number(url.port) || 6379,
@@ -15,8 +15,8 @@ export function redisConnection(redisUrl: string) {
 }
 
 // attempts>1 makes at-least-once real; retention bounds job history so the
-// noeviction redis cannot fill with it.
-export function makeQueue(connection: ReturnType<typeof redisConnection>) {
+// noeviction Valkey cannot fill with it.
+export function makeQueue(connection: ReturnType<typeof valkeyConnection>) {
   return new Queue<JobData>("mail", {
     connection,
     defaultJobOptions: {

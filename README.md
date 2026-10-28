@@ -4,11 +4,11 @@ Email queue and delivery service (ADR 0015, layers 4, 5, and 7 in
 `core/packages/automation/docs/adr/0015-email-architecture.md`). One Bun
 process accepts pre-rendered HTML over HTTP, enqueues it in BullMQ, and
 sends it through the configured ESP lane. Templates are rendered by
-consumers; queue data and suppression live in Redis on the mail VM.
+consumers; queue data and suppression live in Valkey on the mail VM.
 
 ## Development
 
-Prerequisites: Bun and access to Redis and the ESP credentials.
+Prerequisites: Bun and access to Valkey and the ESP credentials.
 
 ```bash
 bun install
@@ -26,7 +26,8 @@ show only `[set, N chars]`.
 
 Required env:
 
-- `REDIS_URL`
+- `VALKEY_URL` (the value keeps the `redis://` scheme; the producer stays on
+  ioredis so the OTel instrumentation keeps working)
 - `BEARER_AUTH_TOKEN`
 - `MAILPACE_USERNAME`
 - `MAILPACE_PASSWORD`
@@ -45,7 +46,7 @@ Defaults:
 | `OTEL_RESOURCE_ATTRIBUTES` | empty                 |
 
 `src/lib/env.ts` owns validators and maskers; `src/lib/config.ts` validates
-before Redis, SMTP, or HTTP resources open. Invalid env prints the masked
+before Valkey, SMTP, or HTTP resources open. Invalid env prints the masked
 report and exits nonzero.
 
 ## HTTP and queue contract
@@ -53,8 +54,8 @@ report and exits nonzero.
 - `POST /send` requires bearer `BEARER_AUTH_TOKEN` and a TypeBox body of exactly
   `{lane, to, subject, html}` plus an optional bounded `tag`.
 - Success returns `200` with `{queued: true, jobId}`. It never sends inline.
-- A suppressed recipient returns 422; queue/Redis failure returns a generic 503. Validation failures are 400 and bad auth is 401.
-- `GET /healthz` is trivial liveness. `GET /readyz` checks Redis with a
+- A suppressed recipient returns 422; queue/Valkey failure returns a generic 503. Validation failures are 400 and bad auth is 401.
+- `GET /healthz` is trivial liveness. `GET /readyz` checks Valkey with a
   timeout. `POST /webhooks/:esp` remains a stub for verified bounce and
   complaint ingress.
 - BullMQ applies three attempts with exponential backoff and bounded job
@@ -65,7 +66,7 @@ report and exits nonzero.
 The queue is also the trace boundary. Intake stamps a W3C carrier into the
 job; the worker extracts it and continues the same trace. Keep
 `requireParentSpan` enabled so BullMQ polling does not create unrelated
-Redis traces.
+queue-store traces.
 
 Each lane uses a pooled SMTP transport with up to 5 connections and 100
 messages per connection. Startup emits `smtp.pool.configured` per lane with
@@ -91,7 +92,7 @@ HTTP acceptance -> jobId -> worker attempt -> messageId -> ESP webhook
 
 Recipient addresses, recipient hashes, raw tags, subjects, HTML, job data,
 SMTP envelopes, authorization headers, DSNs, and raw provider errors never
-enter logs or traces. Recipient lookup stays in access-controlled Redis or
+enter logs or traces. Recipient lookup stays in access-controlled Valkey or
 the consumer's database. Failure payloads retain only coded errors, error
 classes, numeric provider codes, and explicitly allowlisted job facts.
 
@@ -110,7 +111,7 @@ HTTP and worker boundaries differ deliberately:
   `smtp.send`, emits one event per failed attempt with retry facts, then
   rethrows so BullMQ retries normally.
 - `worker.on("failed")` does not log the same failure again. Background
-  worker and Redis `error` events have separate recovery events.
+  worker and Valkey `error` events have separate recovery events.
 
 Suppression during processing is a successful ack, not a failed job.
 
@@ -129,7 +130,7 @@ Shutdown handles `SIGTERM` and `SIGINT` once, in dependency order:
 2. Close the queue against new work.
 3. Drain the worker.
 4. Close SMTP transports.
-5. Close Redis.
+5. Close Valkey.
 6. Flush OTel last.
 
 A bounded timeout prevents a stalled dependency from holding termination
@@ -138,7 +139,7 @@ event, flush telemetry, and exit nonzero.
 
 ## Tests
 
-Tests are env-independent and require no Redis or SMTP service. Queue,
+Tests are env-independent and require no Valkey or SMTP service. Queue,
 store, transport, and logger dependencies are injected as narrow structural
 interfaces. `tests/tracing.ts` is the only global otel provider registration
 site for the Bun test process. Real logger and process-fatal behavior runs
