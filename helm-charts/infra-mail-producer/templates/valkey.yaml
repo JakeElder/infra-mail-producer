@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: valkey-depl
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: valkey-depl
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: valkey-depl
+  template:
+    metadata:
+      labels:
+        app: valkey-depl
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: valkey
+          image: {{ .Values.valkey.image | quote }}
+          command:
+            - /bin/sh
+            - -c
+            - >-
+              exec valkey-server
+              --requirepass "$VALKEY_PASSWORD"
+              --appendonly yes
+              --save ""
+              --maxmemory {{ .Values.valkey.maxmemory }}
+              --maxmemory-policy noeviction
+          env:
+            - name: VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mail-queue-env
+                  key: VALKEY_PASSWORD
+          readinessProbe:
+            exec:
+              command: ["valkey-cli", "ping"]
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          volumeMounts:
+            - name: valkey-data
+              mountPath: /data
+          resources: {{- toYaml .Values.valkey.resources | nindent 12 }}
+      volumes:
+        - name: valkey-data
+          persistentVolumeClaim:
+            claimName: valkey-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: valkey-data
+  namespace: {{ .Release.Namespace }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.valkey.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: valkey-svc
+  namespace: {{ .Release.Namespace }}
+spec:
+  type: ClusterIP
+  selector:
+    app: valkey-depl
+  ports:
+    - name: valkey
+      protocol: TCP
+      port: 6379
+      targetPort: 6379

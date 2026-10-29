@@ -30,6 +30,27 @@ env:
   - name: OTEL_EXPORTER_OTLP_ENDPOINT
     value: "http://10.10.0.141:4318"
 
+valkey:
+  image: valkey/valkey:9.1.3-alpine
+  maxmemory: 512mb
+  storage: 2Gi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: "1"
+      memory: 768Mi
+
+bullBoard:
+  image: ghcr.io/felixmosh/bull-board:9.10.5
+  resources:
+    requests:
+      cpu: 25m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
 replicas: 1
 
 resources:
