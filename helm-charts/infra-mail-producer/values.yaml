@@ -34,7 +34,7 @@ secretEnv:
 # non-secret config; only secret-bearing values go in the *-env secrets
 env:
   - name: DELIVERY_METHOD
-    value: "smtp"
+    value: "http"
   - name: MAIL_LANE
     value: "mailpace"
   - name: TZ
@@ -80,4 +80,3 @@ tolerations:
   - key: node-role.kubernetes.io/workloads
     operator: Exists
     effect: NoSchedule
-
