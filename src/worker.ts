@@ -13,13 +13,23 @@ import {
 import type { valkeyConnection } from "./lib/queue";
 import { lanes, sendLaneMail } from "./lib/lanes";
 import { isSuppressed } from "./lib/suppression";
-import type { JobData } from "./lib/schema";
+import type { JobData, LaneName } from "./lib/schema";
 import { context, propagation, tracer } from "./lib/otel";
 
 export type WorkerDeps = {
   connection: ReturnType<typeof valkeyConnection>;
   store: Pick<Redis, "sismember">;
   log: Pick<typeof Logger, "event">;
+};
+
+const correlationHeader = (
+  lane: LaneName,
+  tag?: string,
+): { headers?: Record<string, string> } => {
+  if (!tag) return {};
+  if (lane === "mailpace") return { headers: { "X-MailPace-Tags": tag } };
+  if (lane === "maileroo") return { headers: { "X-Tag-correlation": tag } };
+  return {};
 };
 
 export function makeWorker({ connection, store, log }: WorkerDeps) {
@@ -69,7 +79,7 @@ export function makeWorker({ connection, store, log }: WorkerDeps) {
                       to,
                       subject,
                       html,
-                      ...(tag ? { headers: { "X-MailPace-Tags": tag } } : {}),
+                      ...correlationHeader(lane, tag),
                     });
                     log.event("mail.send.sent", {
                       jobId,

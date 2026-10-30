@@ -41,6 +41,10 @@ mock.module("../src/lib/lanes", () => ({
       from: "2pm <auto@2pm.io>",
       replyTo: "jake@2pm.io",
     },
+    maileroo: {
+      from: "2pm <auto@2pm.io>",
+      replyTo: "jake@2pm.io",
+    },
   },
   sendLaneMail: (lane: string, msg: Record<string, unknown>) => {
     mails.push({ lane, ...msg });
@@ -85,7 +89,7 @@ beforeEach(() => {
 });
 
 describe("worker", () => {
-  test("sends with the tag header and emits a recipient-free success", async () => {
+  test("sends the MailPace tag header and emits a recipient-free success", async () => {
     await processJob(job({ tag: "2pm-web:verification:abc" }));
     expect(mails[0].headers).toEqual({
       "X-MailPace-Tags": "2pm-web:verification:abc",
@@ -97,8 +101,22 @@ describe("worker", () => {
     expect(JSON.stringify(events)).not.toContain("a@b.io");
   });
 
+  test("sends the Maileroo correlation tag header", async () => {
+    await processJob(
+      job({ lane: "maileroo", tag: "2pm-web:verification:abc" }),
+    );
+    expect(mails[0].headers).toEqual({
+      "X-Tag-correlation": "2pm-web:verification:abc",
+    });
+  });
+
   test("omits the header without a tag and tolerates a missing carrier", async () => {
     await processJob(job());
+    expect(mails[0].headers).toBeUndefined();
+  });
+
+  test("omits correlation headers for King", async () => {
+    await processJob(job({ lane: "king", tag: "2pm-web:verification:abc" }));
     expect(mails[0].headers).toBeUndefined();
   });
 
