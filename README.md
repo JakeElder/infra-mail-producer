@@ -152,9 +152,11 @@ image.
 
 ## Deployment
 
-CI builds and pushes the image, then bumps the chart tag; Argo CD pulls the
-release. The runtime image runs from source with the preload because a
-compiled binary would bypass instrumentation.
+CI on `develop` builds and pushes an `<8-char-sha>` image, then commits the
+chart tag back to `develop`; Argo CD syncs the stage environment. The image
+exists before git can reference it, and deployment commits use `[skip ci]`.
+The runtime image runs from source with the preload because a compiled binary
+would bypass instrumentation.
 
 Only secret-bearing values live in `mail-queue-env` and `mail-producer-env`.
 Plain config, including the OTLP endpoint, lives in chart values. Each

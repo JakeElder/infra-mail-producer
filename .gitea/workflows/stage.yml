@@ -1,0 +1,50 @@
+name: stage
+
+# The image is pushed before its tag lands on develop. Argo CD follows the
+# deployment commit; CI never receives cluster credentials.
+on:
+  push:
+    branches: [develop]
+
+concurrency:
+  group: stage-develop
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    runs-on: self-hosted
+    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: compute image tag
+        run: echo "IMAGE_TAG=${GITHUB_SHA::8}" >> "$GITHUB_ENV"
+
+      - name: test + typecheck
+        run: |
+          docker run --rm -v "$PWD":/src -w /src \
+            oven/bun:1.4.3 \
+            sh -c "bun install --frozen-lockfile && bun test && bun run typecheck"
+
+      - name: build + push image
+        env:
+          DOCKER_BUILDKIT: "1"
+          BUILDKIT_PROGRESS: "plain"
+        run: |
+          set -e
+          echo "${{ secrets.REGISTRY_TOKEN }}" | docker login 10.10.0.31:3000 -u jake --password-stdin
+          IMG=10.10.0.31:3000/infra/infra-mail-producer:$IMAGE_TAG
+          docker build -t "$IMG" .
+          docker push "$IMG"
+
+      - name: bump chart tag
+        run: |
+          sed -i "s|^  tag: .*|  tag: \"$IMAGE_TAG\"|" helm-charts/infra-mail-producer/values.yaml
+
+      - name: commit + push deployment tag
+        run: |
+          git config user.name "ci"
+          git config user.email "ci@localhost"
+          git add helm-charts/infra-mail-producer/values.yaml
+          git commit -m "chore: deploy $IMAGE_TAG [skip ci]"
+          git push origin HEAD:develop
