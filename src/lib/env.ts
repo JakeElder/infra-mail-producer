@@ -11,11 +11,18 @@ export const SPEC = {
   DELIVERY_METHOD: {
     validator: str({ default: "smtp", choices: ["smtp", "http"] }),
   },
-  MAIL_LANE: {
-    validator: str({
-      default: "mailpace",
-      choices: ["mailpace", "king", "maileroo"],
-    }),
+  RUNTIME_CONFIG_BACKEND: {
+    validator: str({ default: "file", choices: ["file", "valkey"] }),
+  },
+  RUNTIME_CONFIG_FILE: {
+    validator: str({ default: "./tmp/runtime-config.json" }),
+  },
+  RUNTIME_CONFIG_VALKEY_DSN: {
+    validator: str({ default: "" }),
+    mask: maskDsn,
+  },
+  RUNTIME_CONFIG_NAMESPACE: {
+    validator: str({ default: "infra-mail-producer" }),
   },
   MAILPACE_USERNAME: { validator: str(), mask: maskToken },
   MAILPACE_PASSWORD: { validator: str(), mask: maskToken },
@@ -42,21 +49,32 @@ export const VALIDATORS = Object.fromEntries(
 
 type DeliveryEnv = {
   DELIVERY_METHOD?: string;
-  MAIL_LANE?: string;
   MAILPACE_API_TOKEN?: string;
   MAILEROO_API_KEY?: string;
+  RUNTIME_CONFIG_BACKEND?: string;
+  RUNTIME_CONFIG_VALKEY_DSN?: string;
 };
 
 export const deliveryConfigErrors = (env: DeliveryEnv): string[] => {
-  if (env.DELIVERY_METHOD !== "http") return [];
-  const lane = env.MAIL_LANE ?? "mailpace";
-  if (lane === "king") {
-    return ["DELIVERY_METHOD: http is not supported for the king lane"];
+  const errors: string[] = [];
+  if (
+    env.RUNTIME_CONFIG_BACKEND === "valkey" &&
+    !env.RUNTIME_CONFIG_VALKEY_DSN
+  ) {
+    errors.push(
+      "RUNTIME_CONFIG_VALKEY_DSN: required when RUNTIME_CONFIG_BACKEND=valkey",
+    );
   }
-  const key = lane === "maileroo" ? "MAILEROO_API_KEY" : "MAILPACE_API_TOKEN";
-  return env[key]
-    ? []
-    : [`${key}: required when DELIVERY_METHOD=http and MAIL_LANE=${lane}`];
+  if (env.DELIVERY_METHOD !== "http") return errors;
+  for (const [key, httpLane] of [
+    ["MAILPACE_API_TOKEN", "mailpace"],
+    ["MAILEROO_API_KEY", "maileroo"],
+  ] as const) {
+    if (!env[key]) {
+      errors.push(`${key}: required for the ${httpLane} HTTP lane`);
+    }
+  }
+  return errors;
 };
 
 export type EnvReportRow = {

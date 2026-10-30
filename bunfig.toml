@@ -1,0 +1,3 @@
+[install.scopes."@infra"]
+url = "http://10.10.0.31:3000/api/packages/infra/npm/"
+token = "$NPM_READ_TOKEN"

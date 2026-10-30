@@ -12,6 +12,8 @@ secretEnv:
     secret: mail-queue-env
   - name: BEARER_AUTH_TOKEN
     secret: mail-producer-env
+  - name: RUNTIME_CONFIG_VALKEY_DSN
+    secret: mail-producer-env
   - name: MAILPACE_USERNAME
     secret: mail-producer-env
   - name: MAILPACE_PASSWORD
@@ -35,8 +37,10 @@ secretEnv:
 env:
   - name: DELIVERY_METHOD
     value: "http"
-  - name: MAIL_LANE
-    value: "mailpace"
+  - name: RUNTIME_CONFIG_BACKEND
+    value: "valkey"
+  - name: RUNTIME_CONFIG_NAMESPACE
+    value: "infra-mail-producer"
   - name: TZ
     value: "Asia/Bangkok"
   - name: OTEL_ENABLED

@@ -29,15 +29,15 @@ describe("env report", () => {
     });
     expect(rows.LOG_LEVEL.display).toBe("info");
     expect(rows.DELIVERY_METHOD.display).toBe("smtp");
-    expect(rows.MAIL_LANE.display).toBe("mailpace");
+    expect(rows.RUNTIME_CONFIG_BACKEND.display).toBe("file");
+    expect(rows.RUNTIME_CONFIG_NAMESPACE.display).toBe("infra-mail-producer");
     expect(rows.OTEL_RESOURCE_ATTRIBUTES.display).toBe("");
   });
 
-  test("requires an API credential only for the selected HTTP lane", () => {
+  test("requires API credentials for both runtime-selectable HTTP lanes", () => {
     const env = {
       ...VALID,
       DELIVERY_METHOD: "http",
-      MAIL_LANE: "maileroo",
     };
     const missing = buildEnvReport(env);
     expect(missing.ok).toBe(false);
@@ -45,20 +45,32 @@ describe("env report", () => {
 
     const configured = buildEnvReport({
       ...env,
+      MAILPACE_API_TOKEN: "mailpace-api-secret",
       MAILEROO_API_KEY: "maileroo-api-secret",
     });
     expect(configured.ok).toBe(true);
-    expect(renderEnvReport(configured).includes("maileroo-api-secret")).toBe(
-      false,
-    );
+    const output = renderEnvReport(configured);
+    expect(output.includes("mailpace-api-secret")).toBe(false);
+    expect(output.includes("maileroo-api-secret")).toBe(false);
+  });
 
-    const king = buildEnvReport({
+  test("requires and masks the Valkey runtime config DSN", () => {
+    const missing = buildEnvReport({
       ...VALID,
-      DELIVERY_METHOD: "http",
-      MAIL_LANE: "king",
+      RUNTIME_CONFIG_BACKEND: "valkey",
     });
-    expect(king.ok).toBe(false);
-    expect(king.errors.join("; ")).toContain("not supported for the king lane");
+    expect(missing.ok).toBe(false);
+    expect(missing.errors.join("; ")).toContain("RUNTIME_CONFIG_VALKEY_DSN");
+
+    const configured = buildEnvReport({
+      ...VALID,
+      RUNTIME_CONFIG_BACKEND: "valkey",
+      RUNTIME_CONFIG_VALKEY_DSN: "valkey://reader:secret@10.10.0.160:6379/0",
+    });
+    expect(configured.ok).toBe(true);
+    expect(renderEnvReport(configured)).toContain(
+      "valkey://reader:****@10.10.0.160:6379/0",
+    );
   });
 
   test("reports missing values without throwing or leaking secrets", () => {

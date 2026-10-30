@@ -3,7 +3,7 @@ import { context, propagation, trace } from "@opentelemetry/api";
 import "./tracing";
 import { ErrorCode } from "../src/lib/errors";
 import type { EventName } from "../src/lib/events";
-import type { JobData } from "../src/lib/schema";
+import type { JobData, LaneName } from "../src/lib/schema";
 import type { ServerDeps } from "../src/server";
 
 mock.module("../src/lib/config", () => ({
@@ -15,6 +15,7 @@ const { makeApp } = await import("../src/server");
 const sent: JobData[] = [];
 const events: { name: EventName; payload: unknown }[] = [];
 let enqueueError: Error | null;
+let currentLane: LaneName = "mailpace";
 
 const deps: ServerDeps = {
   queue: {
@@ -30,7 +31,7 @@ const deps: ServerDeps = {
       member === "bounced@x.io" ? 1 : 0,
   },
   token: "test-token",
-  lane: "mailpace",
+  getLane: () => currentLane,
   log: {
     event: (name: EventName, payload: object) => {
       events.push({ name, payload });
@@ -43,6 +44,7 @@ const app = makeApp(deps);
 beforeEach(() => {
   events.length = 0;
   enqueueError = null;
+  currentLane = "mailpace";
 });
 const send = (body: unknown, token = "test-token", extraHeaders = {}) =>
   app.request("/send", {
@@ -118,6 +120,18 @@ describe("app", () => {
     expect(sent[0].to).toBe("a@b.io");
     expect(sent[0].lane).toBe("mailpace");
     expect(sent[0].tag).toBeUndefined();
+  });
+
+  test("send uses the current runtime lane", async () => {
+    sent.length = 0;
+    currentLane = "maileroo";
+    const res = await send(valid);
+    expect(res.status).toBe(200);
+    expect(sent[0].lane).toBe("maileroo");
+    expect(events.at(-1)).toMatchObject({
+      name: "mail.enqueue.accepted",
+      payload: { lane: "maileroo" },
+    });
   });
 
   test("send accepts an optional correlation tag", async () => {

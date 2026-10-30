@@ -23,6 +23,7 @@ jobs:
       - name: test + typecheck
         run: |
           docker run --rm -v "$PWD":/src -w /src \
+            -e NPM_READ_TOKEN="${{ secrets.NPM_READ_TOKEN }}" \
             oven/bun:1.4.3 \
             sh -c "bun install --frozen-lockfile && bun test && bun run typecheck"
 
@@ -30,11 +31,12 @@ jobs:
         env:
           DOCKER_BUILDKIT: "1"
           BUILDKIT_PROGRESS: "plain"
+          NPM_READ_TOKEN: ${{ secrets.NPM_READ_TOKEN }}
         run: |
           set -e
           echo "${{ secrets.REGISTRY_TOKEN }}" | docker login 10.10.0.31:3000 -u jake --password-stdin
           IMG=10.10.0.31:3000/infra/infra-mail-producer:$IMAGE_TAG
-          docker build -t "$IMG" .
+          docker build --secret id=npm_read_token,env=NPM_READ_TOKEN -t "$IMG" .
           docker push "$IMG"
 
       - name: bump chart tag

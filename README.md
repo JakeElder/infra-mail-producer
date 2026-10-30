@@ -37,10 +37,10 @@ Required env:
 - `MAILEROO_SMTP_PASSWORD`
 - `OTEL_EXPORTER_OTLP_ENDPOINT`
 
-HTTP delivery also requires the selected provider's credential:
+HTTP delivery requires both runtime-selectable provider credentials:
 
-- `MAILPACE_API_TOKEN` when `MAIL_LANE=mailpace` and `DELIVERY_METHOD=http`
-- `MAILEROO_API_KEY` when `MAIL_LANE=maileroo` and `DELIVERY_METHOD=http`
+- `MAILPACE_API_TOKEN` when `DELIVERY_METHOD=http`
+- `MAILEROO_API_KEY` when `DELIVERY_METHOD=http`
 
 Defaults:
 
@@ -49,7 +49,10 @@ Defaults:
 | `PORT`                     | `8080`                |
 | `LOG_LEVEL`                | `info`                |
 | `DELIVERY_METHOD`          | `smtp`                |
-| `MAIL_LANE`                | `mailpace`            |
+| `RUNTIME_CONFIG_BACKEND`   | `file`                |
+| `RUNTIME_CONFIG_FILE`      | `./tmp/runtime-config.json` |
+| `RUNTIME_CONFIG_VALKEY_DSN` | empty                |
+| `RUNTIME_CONFIG_NAMESPACE` | `infra-mail-producer` |
 | `OTEL_ENABLED`             | `false`               |
 | `OTEL_SERVICE_NAME`        | `infra-mail-producer` |
 | `OTEL_RESOURCE_ATTRIBUTES` | empty                 |
@@ -62,7 +65,7 @@ report and exits nonzero.
 
 - `POST /send` requires bearer `BEARER_AUTH_TOKEN` and a TypeBox body of exactly
   `{to, subject, html}` plus an optional bounded `tag`. The producer stamps
-  its configured `MAIL_LANE` into the job; clients cannot select a provider.
+  the current runtime `mail-lane` into the job; clients cannot select a provider.
 - Success returns `200` with `{queued: true, jobId}`. It never sends inline.
 - A suppressed recipient returns 422; queue/Valkey failure returns a generic 503. Validation failures are 400 and bad auth is 401.
 - `GET /healthz` is trivial liveness. `GET /readyz` checks Valkey with a
@@ -78,6 +81,13 @@ The queue is also the trace boundary. Intake stamps a W3C carrier into the
 job; the worker extracts it and continues the same trace. Keep
 `requireParentSpan` enabled so BullMQ polling does not create unrelated
 queue-store traces.
+
+The runtime client hydrates before intake starts and subscribes for changes.
+The built-in fallback is `mailpace` when the runtime key is absent. Runtime
+values accept all lanes with SMTP and only MailPace/Maileroo with HTTP. Valkey uses
+`runtime-config:infra-mail-producer:mail-lane`, with JSON string values and the
+namespace's `changes` channel for invalidation. Selection occurs at enqueue;
+a runtime switch does not retag jobs already in the queue.
 
 Each lane retains a pooled SMTP transport with up to 5 connections and 100
 messages per connection. MailPace and Maileroo can instead use their HTTP APIs
@@ -172,9 +182,11 @@ The runtime image runs from source with the preload because a compiled binary
 would bypass instrumentation.
 
 Only secret-bearing values live in `mail-queue-env` and `mail-producer-env`.
-Plain config, including `MAIL_LANE`, `DELIVERY_METHOD`, and the OTLP endpoint,
-lives in chart values. Each secret key is injected by its own `secretKeyRef`;
-HTTP API credentials are optional so SMTP-only deployments need not create them.
+Plain config, including `DELIVERY_METHOD`, the runtime backend and namespace,
+and the OTLP endpoint, lives in chart values. Each secret key is
+injected by its own `secretKeyRef`; HTTP API credentials are optional in the
+chart so SMTP-only deployments need not create them. The stage chart selects
+the Valkey runtime backend and injects its DSN from `mail-producer-env`.
 
 The Bull Board dashboard is co-located on the mail VM at
 `10.10.0.150:3000`, read-only, basic auth, VPN-only.

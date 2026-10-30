@@ -17,12 +17,12 @@ export type ServerDeps = {
   };
   store: Pick<Redis, "ping" | "sismember">;
   token: string;
-  lane: LaneName;
+  getLane: () => LaneName;
   log: Pick<typeof Logger, "event">;
 };
 
 // Queue-store calls in the request path fail fast rather than holding it open.
-export function makeApp({ queue, store, token, lane, log }: ServerDeps) {
+export function makeApp({ queue, store, token, getLane, log }: ServerDeps) {
   const app = new Hono();
 
   app.get("/healthz", (c) => c.text("ok"));
@@ -56,6 +56,7 @@ export function makeApp({ queue, store, token, lane, log }: ServerDeps) {
             let operation: "suppression.check" | "queue.add" =
               "suppression.check";
             try {
+              const lane = getLane();
               if (
                 await pTimeout(isSuppressed(store, body.to), {
                   milliseconds: 1_000,
