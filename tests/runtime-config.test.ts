@@ -1,14 +1,17 @@
-import { afterEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Config } from "../src/lib/config";
 
-mock.module("../src/lib/config", () => ({
-  config: { LOG_LEVEL: "info" },
-}));
+import { createLaneRuntimeConfig } from "../src/lib/runtime-config";
 
-const { createLaneRuntimeConfig } = await import("../src/lib/runtime-config");
+const log = {
+  debug: () => {},
+  info: () => {},
+  warn: () => {},
+  error: () => {},
+};
 
 const temporaryDirectories: string[] = [];
 afterEach(async () => {
@@ -26,11 +29,14 @@ describe("lane runtime config", () => {
     const path = join(directory, "runtime.json");
     await writeFile(path, JSON.stringify({ "mail-lane": "maileroo" }));
 
-    const runtime = createLaneRuntimeConfig({
-      DELIVERY_METHOD: "http",
-      RUNTIME_CONFIG_BACKEND: "file",
-      RUNTIME_CONFIG_FILE: path,
-    } as Config);
+    const runtime = createLaneRuntimeConfig(
+      {
+        DELIVERY_METHOD: "http",
+        RUNTIME_CONFIG_BACKEND: "file",
+        RUNTIME_CONFIG_FILE: path,
+      } as Config,
+      log,
+    );
 
     try {
       await runtime.start();

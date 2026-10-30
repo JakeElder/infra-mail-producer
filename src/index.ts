@@ -14,7 +14,7 @@ const { Redis } = createRequire(import.meta.url)(
   "ioredis",
 ) as typeof import("ioredis");
 
-const runtimeConfig = createLaneRuntimeConfig(config);
+const runtimeConfig = createLaneRuntimeConfig(config, Logger);
 await runtimeConfig.start();
 
 const connection = valkeyConnection(config.VALKEY_URL);

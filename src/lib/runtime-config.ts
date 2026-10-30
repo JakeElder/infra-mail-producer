@@ -1,9 +1,14 @@
-import { createRuntimeConfigFromEnv } from "@infra/runtime-config";
+import {
+  createRuntimeConfigFromEnv,
+  type RuntimeConfigLogger,
+} from "@infra/runtime-config";
 import type { Config } from "./config";
-import { Logger } from "./log";
 import { httpLaneSchema, laneSchema } from "./schema";
 
-export const createLaneRuntimeConfig = (settings: Config) =>
+export const createLaneRuntimeConfig = (
+  settings: Config,
+  log: RuntimeConfigLogger,
+) =>
   createRuntimeConfigFromEnv({
     env: settings,
     keys: {
@@ -13,5 +18,5 @@ export const createLaneRuntimeConfig = (settings: Config) =>
         defaultValue: "mailpace",
       },
     },
-    log: Logger,
+    log,
   });
