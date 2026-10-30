@@ -7,6 +7,8 @@ mock.module("../src/lib/config", () => ({
     MAILPACE_PASSWORD: "lane-pass-a",
     KING_SMTP_USERNAME: "lane-user-b",
     KING_SMTP_PASSWORD: "lane-pass-b",
+    MAILEROO_SMTP_USERNAME: "lane-user-c",
+    MAILEROO_SMTP_PASSWORD: "lane-pass-c",
   },
 }));
 
@@ -125,7 +127,7 @@ const waitFor = async (cond: () => boolean, ms = 2000): Promise<boolean> => {
 };
 
 describe("lane pool options", () => {
-  test("both lanes pool with bounded connections and messages", () => {
+  test("all lanes pool with bounded connections and messages", () => {
     const mailpace = poolOptions("mailpace");
     expect(mailpace.host).toBe("smtp.mailpace.com");
     expect(mailpace.port).toBe(587);
@@ -138,6 +140,14 @@ describe("lane pool options", () => {
     expect(king.host).toBe("kingmailer.org");
     expect(king.pool).toBe(true);
     expect(king.auth.user).toBe("lane-user-b");
+
+    const maileroo = poolOptions("maileroo");
+    expect(maileroo.host).toBe("smtp.maileroo.com");
+    expect(maileroo.port).toBe(587);
+    expect(maileroo.pool).toBe(true);
+    expect(maileroo.maxConnections).toBe(5);
+    expect(maileroo.maxMessages).toBe(100);
+    expect(maileroo.auth.user).toBe("lane-user-c");
   });
 
   test("emits one safe configuration event per lane", () => {
@@ -149,6 +159,10 @@ describe("lane pool options", () => {
       {
         name: "smtp.pool.configured",
         payload: { lane: "king", maxConnections: 5, maxMessages: 100 },
+      },
+      {
+        name: "smtp.pool.configured",
+        payload: { lane: "maileroo", maxConnections: 5, maxMessages: 100 },
       },
     ]);
   });

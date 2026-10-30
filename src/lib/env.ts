@@ -12,6 +12,8 @@ export const SPEC = {
   MAILPACE_PASSWORD: { validator: str(), mask: maskToken },
   KING_SMTP_USERNAME: { validator: str(), mask: maskToken },
   KING_SMTP_PASSWORD: { validator: str(), mask: maskToken },
+  MAILEROO_SMTP_USERNAME: { validator: str(), mask: maskToken },
+  MAILEROO_SMTP_PASSWORD: { validator: str(), mask: maskToken },
   OTEL_ENABLED: { validator: bool({ default: false }) },
   OTEL_SERVICE_NAME: { validator: str({ default: "infra-mail-producer" }) },
   OTEL_EXPORTER_OTLP_ENDPOINT: { validator: str() },

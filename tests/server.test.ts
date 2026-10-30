@@ -74,6 +74,13 @@ describe("app", () => {
     expect((await send({ ...valid, lane: "nope" })).status).toBe(400);
   });
 
+  test("send accepts the Maileroo lane", async () => {
+    sent.length = 0;
+    const res = await send({ ...valid, lane: "maileroo" });
+    expect(res.status).toBe(200);
+    expect(sent[0].lane).toBe("maileroo");
+  });
+
   test("send to a suppressed address is 422", async () => {
     expect((await send({ ...valid, to: "bounced@x.io" })).status).toBe(422);
   });

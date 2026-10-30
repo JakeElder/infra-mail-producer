@@ -7,6 +7,8 @@ const ENV = {
   MAILPACE_PASSWORD: "test",
   KING_SMTP_USERNAME: "test",
   KING_SMTP_PASSWORD: "test",
+  MAILEROO_SMTP_USERNAME: "test",
+  MAILEROO_SMTP_PASSWORD: "test",
   OTEL_EXPORTER_OTLP_ENDPOINT: "http://collector",
 };
 

@@ -10,8 +10,8 @@ export type Lane = {
   transport: Transporter;
 };
 
-// The two lanes, ready to send. Adding an ESP or app: an entry here, a
-// literal in schema.ts laneSchema, two credential keys in config.ts.
+// The sending lanes, ready to send. Adding an ESP or app: an entry here, a
+// literal in schema.ts laneSchema, credential keys in env.ts.
 // Pooled so a connection's handshake and AUTH cost is paid once per 100
 // messages, not once per send.
 const pooled = (
@@ -52,6 +52,14 @@ export const lanes: Record<LaneName, Lane> = {
     transport: pooled("king", "kingmailer.org", {
       user: config.KING_SMTP_USERNAME,
       pass: config.KING_SMTP_PASSWORD,
+    }),
+  },
+  maileroo: {
+    from: "2pm <auto@2pm.io>",
+    replyTo: "jake@2pm.io",
+    transport: pooled("maileroo", "smtp.maileroo.com", {
+      user: config.MAILEROO_SMTP_USERNAME,
+      pass: config.MAILEROO_SMTP_PASSWORD,
     }),
   },
 };

@@ -20,6 +20,10 @@ secretEnv:
     secret: mail-producer-env
   - name: KING_SMTP_PASSWORD
     secret: mail-producer-env
+  - name: MAILEROO_SMTP_USERNAME
+    secret: mail-producer-env
+  - name: MAILEROO_SMTP_PASSWORD
+    secret: mail-producer-env
 
 # non-secret config; only secret-bearing values go in the *-env secrets
 env:

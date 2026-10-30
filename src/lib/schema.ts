@@ -3,6 +3,7 @@ import { Type, type Static } from "@sinclair/typebox";
 export const laneSchema = Type.Union([
   Type.Literal("mailpace"),
   Type.Literal("king"),
+  Type.Literal("maileroo"),
 ]);
 export type LaneName = Static<typeof laneSchema>;
 export const laneNames = laneSchema.anyOf.map((l) => l.const);

@@ -8,6 +8,8 @@ const VALID = {
   MAILPACE_PASSWORD: "mailpace-pass",
   KING_SMTP_USERNAME: "king-user",
   KING_SMTP_PASSWORD: "king-pass",
+  MAILEROO_SMTP_USERNAME: "maileroo-user",
+  MAILEROO_SMTP_PASSWORD: "maileroo-pass",
   OTEL_EXPORTER_OTLP_ENDPOINT: "http://10.10.0.141:4318",
 };
 
@@ -19,6 +21,7 @@ describe("env report", () => {
     expect(rows.VALKEY_URL.display).toBe("redis://:****@10.10.0.150:6379");
     expect(rows.BEARER_AUTH_TOKEN.display).toBe("[set, 13 chars]");
     expect(rows.MAILPACE_PASSWORD.display).toBe("[set, 13 chars]");
+    expect(rows.MAILEROO_SMTP_PASSWORD.display).toBe("[set, 13 chars]");
     expect(rows.PORT).toEqual({
       key: "PORT",
       display: "8080",
@@ -42,6 +45,8 @@ describe("env report", () => {
       "mailpace-pass",
       "king-user",
       "king-pass",
+      "maileroo-user",
+      "maileroo-pass",
     ]) {
       expect(output).not.toContain(secret);
     }
