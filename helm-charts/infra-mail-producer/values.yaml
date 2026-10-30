@@ -1,6 +1,6 @@
 image:
   repository: 10.10.0.31:3000/infra/infra-mail-producer
-  tag: "59755219"
+  tag: "408b7a1d"
 
 imagePullSecrets:
   - name: gitea-registry
