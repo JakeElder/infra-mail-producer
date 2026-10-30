@@ -4,7 +4,10 @@ import { errorClass } from "./lib/errors";
 import { closeLanes } from "./lib/lanes";
 import { Logger } from "./lib/log";
 import { valkeyConnection, makeQueue } from "./lib/queue";
-import { createLaneRuntimeConfig } from "./lib/runtime-config";
+import {
+  createLaneRuntimeConfig,
+  watchRuntimeConfigChanges,
+} from "./lib/runtime-config";
 import { makeApp } from "./server";
 import { makeWorker } from "./worker";
 import { shutdownTelemetry } from "./instrument";
@@ -16,6 +19,12 @@ const { Redis } = createRequire(import.meta.url)(
 
 const runtimeConfig = createLaneRuntimeConfig(config, Logger);
 await runtimeConfig.start();
+Logger.event("runtime.config.initialized", {
+  values: runtimeConfig.get(),
+});
+watchRuntimeConfigChanges(runtimeConfig, ({ diff }) => {
+  Logger.event("runtime.config.changed", { diff });
+});
 
 const connection = valkeyConnection(config.VALKEY_URL);
 const queue = makeQueue(connection);

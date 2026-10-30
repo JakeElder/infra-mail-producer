@@ -17,6 +17,7 @@ const create = (): PinoLogger => {
       translateTime: "SYS:HH:MM:ss",
       ignore: "pid,hostname",
       customPrettifiers: {
+        diff: (value) => `\n${String(value).trimEnd()}`,
         env: (value) =>
           "\n" +
           Object.entries(

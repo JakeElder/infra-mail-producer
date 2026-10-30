@@ -23,6 +23,16 @@ export type FailurePayload = {
 
 /** Named telemetry contracts; payloads never contain recipient or content data. */
 export const EVENTS = {
+  "runtime.config.initialized": {
+    level: "info",
+    message: "runtime config initialized",
+    payload: {} as { values: Record<string, unknown> },
+  },
+  "runtime.config.changed": {
+    level: "info",
+    message: "runtime config changed",
+    payload: {} as { diff: string },
+  },
   "mail.enqueue.accepted": {
     level: "info",
     message: "mail enqueue accepted",

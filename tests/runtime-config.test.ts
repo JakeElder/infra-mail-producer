@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Config } from "../src/lib/config";
 
-import { createLaneRuntimeConfig } from "../src/lib/runtime-config";
+import {
+  createLaneRuntimeConfig,
+  createRuntimeConfigDiff,
+  watchRuntimeConfigChanges,
+} from "../src/lib/runtime-config";
 
 const log = {
   debug: () => {},
@@ -43,11 +47,14 @@ describe("lane runtime config", () => {
       expect(runtime.get("mail-lane")).toBe("maileroo");
 
       const changed = new Promise<void>((resolve, reject) => {
-        runtime.watch("mail-lane", ({ value, previousValue }) => {
-          if (previousValue === undefined) return;
+        watchRuntimeConfigChanges(runtime, (change) => {
           try {
-            expect(previousValue).toBe("maileroo");
-            expect(value).toBe("mailpace");
+            expect(change).toMatchObject({
+              previousValue: { "mail-lane": "maileroo" },
+              value: { "mail-lane": "mailpace" },
+            });
+            expect(change.diff).toContain('-  "mail-lane": "maileroo"');
+            expect(change.diff).toContain('+  "mail-lane": "mailpace"');
             resolve();
           } catch (error) {
             reject(error);
@@ -60,5 +67,19 @@ describe("lane runtime config", () => {
     } finally {
       await runtime.close();
     }
+  });
+
+  test("formats structured values as a unified diff", () => {
+    const diff = createRuntimeConfigDiff(
+      { enabled: false, lanes: ["mailpace"] },
+      { enabled: true, lanes: ["mailpace", "maileroo"] },
+    );
+    expect(diff).not.toContain("===");
+    expect(diff).not.toContain("---");
+    expect(diff).not.toContain("+++");
+    expect(diff).not.toContain("@@");
+    expect(diff).toContain('-  "enabled": false');
+    expect(diff).toContain('+  "enabled": true');
+    expect(diff).toContain('+    "maileroo"');
   });
 });
