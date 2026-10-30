@@ -4,6 +4,7 @@ import { errorClass } from "./lib/errors";
 import { closeLanes } from "./lib/lanes";
 import { Logger } from "./lib/log";
 import { valkeyConnection, makeQueue } from "./lib/queue";
+import type { LaneName } from "./lib/schema";
 import { makeApp } from "./server";
 import { makeWorker } from "./worker";
 import { shutdownTelemetry } from "./instrument";
@@ -17,7 +18,13 @@ const connection = valkeyConnection(config.VALKEY_URL);
 const queue = makeQueue(connection);
 const store = new Redis(config.VALKEY_URL);
 const log = Logger;
-const app = makeApp({ queue, store, token: config.BEARER_AUTH_TOKEN, log });
+const app = makeApp({
+  queue,
+  store,
+  token: config.BEARER_AUTH_TOKEN,
+  lane: config.MAIL_LANE as LaneName,
+  log,
+});
 const server = Bun.serve({ port: config.PORT, fetch: app.fetch });
 const worker = makeWorker({ connection, store, log });
 
@@ -65,7 +72,7 @@ const shutdown = async (): Promise<void> => {
   await stage("http", () => server.stop());
   await stage("queue", () => queue.close());
   await stage("worker", () => worker.close());
-  await stage("smtp", async () => closeLanes());
+  await stage("lanes", async () => closeLanes());
   await stage("valkey", async () => {
     await store.quit();
   });

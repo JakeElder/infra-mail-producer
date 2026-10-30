@@ -1,5 +1,6 @@
 import { SpanKind } from "@opentelemetry/api";
 import { Worker } from "bullmq";
+import { config } from "./lib/config";
 import type { Redis } from "ioredis";
 import type { Logger } from "./lib/log";
 import { logFailure, recordFailure } from "./lib/failure";
@@ -7,29 +8,20 @@ import {
   AppError,
   ErrorCode,
   errorClass,
+  httpError,
   jobError,
   smtpError,
 } from "./lib/errors";
 import type { valkeyConnection } from "./lib/queue";
-import { lanes, sendLaneMail } from "./lib/lanes";
+import { sendLaneMail } from "./lib/lanes";
 import { isSuppressed } from "./lib/suppression";
-import type { JobData, LaneName } from "./lib/schema";
+import type { JobData } from "./lib/schema";
 import { context, propagation, tracer } from "./lib/otel";
 
 export type WorkerDeps = {
   connection: ReturnType<typeof valkeyConnection>;
   store: Pick<Redis, "sismember">;
   log: Pick<typeof Logger, "event">;
-};
-
-const correlationHeader = (
-  lane: LaneName,
-  tag?: string,
-): { headers?: Record<string, string> } => {
-  if (!tag) return {};
-  if (lane === "mailpace") return { headers: { "X-MailPace-Tags": tag } };
-  if (lane === "maileroo") return { headers: { "X-Tag-correlation": tag } };
-  return {};
 };
 
 export function makeWorker({ connection, store, log }: WorkerDeps) {
@@ -68,18 +60,18 @@ export function makeWorker({ connection, store, log }: WorkerDeps) {
                 });
                 return;
               }
+              const http = lane !== "king" && config.DELIVERY_METHOD === "http";
               await tracer.startActiveSpan(
-                "smtp.send",
+                http ? "http.send" : "smtp.send",
                 { kind: SpanKind.CLIENT },
                 async (inner) => {
                   try {
                     const info = await sendLaneMail(lane, {
-                      from: lanes[lane].from,
-                      replyTo: lanes[lane].replyTo,
+                      jobId,
                       to,
                       subject,
                       html,
-                      ...correlationHeader(lane, tag),
+                      ...(tag ? { tag } : {}),
                     });
                     log.event("mail.send.sent", {
                       jobId,
@@ -88,7 +80,7 @@ export function makeWorker({ connection, store, log }: WorkerDeps) {
                       attempt,
                     });
                   } catch (err) {
-                    const failure = smtpError(err);
+                    const failure = http ? httpError(err) : smtpError(err);
                     recordFailure(inner, failure);
                     throw failure;
                   } finally {

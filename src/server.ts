@@ -8,7 +8,7 @@ import type { Logger } from "./lib/log";
 import { httpFailure, recordFailure } from "./lib/failure";
 import { queueError } from "./lib/errors";
 import { isSuppressed } from "./lib/suppression";
-import { sendBodySchema, type JobData } from "./lib/schema";
+import { sendBodySchema, type JobData, type LaneName } from "./lib/schema";
 import { context, propagation, tracer } from "./lib/otel";
 
 export type ServerDeps = {
@@ -17,11 +17,12 @@ export type ServerDeps = {
   };
   store: Pick<Redis, "ping" | "sismember">;
   token: string;
+  lane: LaneName;
   log: Pick<typeof Logger, "event">;
 };
 
 // Queue-store calls in the request path fail fast rather than holding it open.
-export function makeApp({ queue, store, token, log }: ServerDeps) {
+export function makeApp({ queue, store, token, lane, log }: ServerDeps) {
   const app = new Hono();
 
   app.get("/healthz", (c) => c.text("ok"));
@@ -63,7 +64,7 @@ export function makeApp({ queue, store, token, log }: ServerDeps) {
               ) {
                 log.event("mail.send.suppressed", {
                   stage: "enqueue",
-                  lane: body.lane,
+                  lane,
                 });
                 return c.text("suppressed", 422);
               }
@@ -71,16 +72,16 @@ export function makeApp({ queue, store, token, log }: ServerDeps) {
               const carrier: Record<string, string> = {};
               propagation.inject(context.active(), carrier);
               const job = await pTimeout(
-                queue.add("send", { ...body, _trace: carrier }),
+                queue.add("send", { ...body, lane, _trace: carrier }),
                 { milliseconds: 2_000, message: "enqueue timeout" },
               );
               if (job.id === undefined) throw new Error("missing job id");
               const jobId = String(job.id);
               span.setAttribute("mail.job.id", jobId);
-              span.setAttribute("mail.lane", body.lane);
+              span.setAttribute("mail.lane", lane);
               log.event("mail.enqueue.accepted", {
                 jobId,
-                lane: body.lane,
+                lane,
               });
               return c.json({ queued: true, jobId });
             } catch (err) {

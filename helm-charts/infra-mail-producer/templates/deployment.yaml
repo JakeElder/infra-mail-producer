@@ -37,6 +37,9 @@ spec:
                 secretKeyRef:
                   name: {{ .secret }}
                   key: {{ .name }}
+                  {{- if hasKey . "optional" }}
+                  optional: {{ .optional }}
+                  {{- end }}
             {{- end }}
           {{- with .Values.resources }}
           resources: {{- toYaml . | nindent 12 }}

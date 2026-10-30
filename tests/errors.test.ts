@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { errorClass, smtpError } from "../src/lib/errors";
+import { errorClass, httpError, smtpError } from "../src/lib/errors";
 
 describe("failure sanitization", () => {
   test("provider-controlled names and codes cannot carry recipient text", () => {
@@ -21,6 +21,14 @@ describe("failure sanitization", () => {
     for (const value of [null, undefined, 42, "down"]) {
       const failure = smtpError(value);
       expect(failure.code).toBe("SMTP_SEND_FAILED");
+      expect(failure.context.cause).toBe("NonError");
+    }
+  });
+
+  test("httpError is total over unknown input", () => {
+    for (const value of [null, undefined, 42, "down"]) {
+      const failure = httpError(value);
+      expect(failure.code).toBe("HTTP_SEND_FAILED");
       expect(failure.context.cause).toBe("NonError");
     }
   });

@@ -8,19 +8,17 @@ export const laneSchema = Type.Union([
 export type LaneName = Static<typeof laneSchema>;
 export const laneNames = laneSchema.anyOf.map((l) => l.const);
 
-// The /send body IS the queue job payload - one schema serves intake
-// validation and the worker's job typing. html rides in jobs on a
-// noeviction Valkey, so intake bounds its size. Unknown fields are
-// rejected: anything accepted here lands in the queue verbatim.
+// html rides in jobs on a noeviction Valkey, so intake bounds its size.
+// Unknown fields are rejected. The producer stamps the configured lane and
+// trace carrier after validation.
 export const sendBodySchema = Type.Object(
   {
-    lane: laneSchema,
     to: Type.String(),
     subject: Type.String(),
     html: Type.String({ maxLength: 262_144 }),
-    // Webhook correlation tag, forwarded through the lane's ESP-specific
-    // header and echoed on delivery events. Bounded because it lands in
-    // the queue verbatim.
+    // Webhook correlation tag, forwarded through provider-native tagging
+    // and echoed on delivery events. Bounded because it lands in the queue
+    // verbatim.
     tag: Type.Optional(Type.String({ maxLength: 128 })),
   },
   { additionalProperties: false },
@@ -28,7 +26,8 @@ export const sendBodySchema = Type.Object(
 
 export type SendBody = Static<typeof sendBodySchema>;
 
-// The queued job payload: the client body plus a server-stamped trace
-// carrier. _trace is written at enqueue time, never accepted from clients
-// (sendBodySchema rejects unknown fields).
-export type JobData = SendBody & { _trace?: Record<string, string> };
+// The queued job payload adds producer-owned routing and tracing fields.
+export type JobData = SendBody & {
+  lane: LaneName;
+  _trace?: Record<string, string>;
+};

@@ -28,24 +28,9 @@ mock.module("bullmq", () => ({
     }
   },
 }));
-mock.module("../src/lib/config", () => ({
-  config: { LOG_LEVEL: "info" },
-}));
+const settings = { LOG_LEVEL: "info", DELIVERY_METHOD: "smtp" };
+mock.module("../src/lib/config", () => ({ config: settings }));
 mock.module("../src/lib/lanes", () => ({
-  lanes: {
-    mailpace: {
-      from: "2pm <auto@2pm.io>",
-      replyTo: "jake@2pm.io",
-    },
-    king: {
-      from: "2pm <auto@2pm.io>",
-      replyTo: "jake@2pm.io",
-    },
-    maileroo: {
-      from: "2pm <auto@2pm.io>",
-      replyTo: "jake@2pm.io",
-    },
-  },
   sendLaneMail: (lane: string, msg: Record<string, unknown>) => {
     mails.push({ lane, ...msg });
     if (throws) return Promise.reject(throws);
@@ -86,13 +71,15 @@ beforeEach(() => {
   throws = null;
   events.length = 0;
   memory.reset();
+  settings.DELIVERY_METHOD = "smtp";
 });
 
 describe("worker", () => {
-  test("sends the MailPace tag header and emits a recipient-free success", async () => {
+  test("passes the job ID and correlation tag and emits a recipient-free success", async () => {
     await processJob(job({ tag: "2pm-web:verification:abc" }));
-    expect(mails[0].headers).toEqual({
-      "X-MailPace-Tags": "2pm-web:verification:abc",
+    expect(mails[0]).toMatchObject({
+      jobId: "job-1",
+      tag: "2pm-web:verification:abc",
     });
     expect(events.at(-1)).toMatchObject({
       name: "mail.send.sent",
@@ -101,23 +88,18 @@ describe("worker", () => {
     expect(JSON.stringify(events)).not.toContain("a@b.io");
   });
 
-  test("sends the Maileroo correlation tag header", async () => {
-    await processJob(
-      job({ lane: "maileroo", tag: "2pm-web:verification:abc" }),
-    );
-    expect(mails[0].headers).toEqual({
-      "X-Tag-correlation": "2pm-web:verification:abc",
-    });
-  });
-
-  test("omits the header without a tag and tolerates a missing carrier", async () => {
+  test("omits the tag when absent and tolerates a missing carrier", async () => {
     await processJob(job());
-    expect(mails[0].headers).toBeUndefined();
+    expect(mails[0].tag).toBeUndefined();
   });
 
-  test("omits correlation headers for King", async () => {
-    await processJob(job({ lane: "king", tag: "2pm-web:verification:abc" }));
-    expect(mails[0].headers).toBeUndefined();
+  test("uses an HTTP send span when configured", async () => {
+    settings.DELIVERY_METHOD = "http";
+    await processJob(job());
+    await provider.forceFlush();
+    expect(memory.getFinishedSpans().some((s) => s.name === "http.send")).toBe(
+      true,
+    );
   });
 
   test("a suppressed address between enqueue and process does not send", async () => {
@@ -135,7 +117,9 @@ describe("worker", () => {
       code: "EENVELOPE",
       responseCode: 550,
     });
-    await expect(processJob(job())).rejects.toThrow(ErrorCode.SMTP_SEND_FAILED);
+    await expect(processJob(job({ lane: "king" }))).rejects.toThrow(
+      ErrorCode.SMTP_SEND_FAILED,
+    );
     expect(events.at(-1)).toMatchObject({
       name: "mail.job.failed",
       payload: {

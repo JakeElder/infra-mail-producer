@@ -8,12 +8,23 @@ const maskToken = (value: string): string => `[set, ${value.length} chars]`;
 export const SPEC = {
   VALKEY_URL: { validator: str(), mask: maskDsn },
   BEARER_AUTH_TOKEN: { validator: str(), mask: maskToken },
+  DELIVERY_METHOD: {
+    validator: str({ default: "smtp", choices: ["smtp", "http"] }),
+  },
+  MAIL_LANE: {
+    validator: str({
+      default: "mailpace",
+      choices: ["mailpace", "king", "maileroo"],
+    }),
+  },
   MAILPACE_USERNAME: { validator: str(), mask: maskToken },
   MAILPACE_PASSWORD: { validator: str(), mask: maskToken },
+  MAILPACE_API_TOKEN: { validator: str({ default: "" }), mask: maskToken },
   KING_SMTP_USERNAME: { validator: str(), mask: maskToken },
   KING_SMTP_PASSWORD: { validator: str(), mask: maskToken },
   MAILEROO_SMTP_USERNAME: { validator: str(), mask: maskToken },
   MAILEROO_SMTP_PASSWORD: { validator: str(), mask: maskToken },
+  MAILEROO_API_KEY: { validator: str({ default: "" }), mask: maskToken },
   OTEL_ENABLED: { validator: bool({ default: false }) },
   OTEL_SERVICE_NAME: { validator: str({ default: "infra-mail-producer" }) },
   OTEL_EXPORTER_OTLP_ENDPOINT: { validator: str() },
@@ -28,6 +39,25 @@ export const SPEC = {
 export const VALIDATORS = Object.fromEntries(
   Object.entries(SPEC).map(([key, entry]) => [key, entry.validator]),
 ) as { [K in keyof typeof SPEC]: (typeof SPEC)[K]["validator"] };
+
+type DeliveryEnv = {
+  DELIVERY_METHOD?: string;
+  MAIL_LANE?: string;
+  MAILPACE_API_TOKEN?: string;
+  MAILEROO_API_KEY?: string;
+};
+
+export const deliveryConfigErrors = (env: DeliveryEnv): string[] => {
+  if (env.DELIVERY_METHOD !== "http") return [];
+  const lane = env.MAIL_LANE ?? "mailpace";
+  if (lane === "king") {
+    return ["DELIVERY_METHOD: http is not supported for the king lane"];
+  }
+  const key = lane === "maileroo" ? "MAILEROO_API_KEY" : "MAILPACE_API_TOKEN";
+  return env[key]
+    ? []
+    : [`${key}: required when DELIVERY_METHOD=http and MAIL_LANE=${lane}`];
+};
 
 export type EnvReportRow = {
   key: string;
@@ -59,6 +89,7 @@ export const buildEnvReport = (
   } catch (err) {
     errors.push(err instanceof Error ? err.message : String(err));
   }
+  errors.push(...deliveryConfigErrors(env));
 
   const rows = Object.entries(SPEC).map(([key, entry]) => {
     const mask = (entry as { mask?: (value: string) => string }).mask;

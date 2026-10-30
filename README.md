@@ -37,12 +37,19 @@ Required env:
 - `MAILEROO_SMTP_PASSWORD`
 - `OTEL_EXPORTER_OTLP_ENDPOINT`
 
+HTTP delivery also requires the selected provider's credential:
+
+- `MAILPACE_API_TOKEN` when `MAIL_LANE=mailpace` and `DELIVERY_METHOD=http`
+- `MAILEROO_API_KEY` when `MAIL_LANE=maileroo` and `DELIVERY_METHOD=http`
+
 Defaults:
 
 | Key                        | Default               |
 | -------------------------- | --------------------- |
 | `PORT`                     | `8080`                |
 | `LOG_LEVEL`                | `info`                |
+| `DELIVERY_METHOD`          | `smtp`                |
+| `MAIL_LANE`                | `mailpace`            |
 | `OTEL_ENABLED`             | `false`               |
 | `OTEL_SERVICE_NAME`        | `infra-mail-producer` |
 | `OTEL_RESOURCE_ATTRIBUTES` | empty                 |
@@ -54,25 +61,29 @@ report and exits nonzero.
 ## HTTP and queue contract
 
 - `POST /send` requires bearer `BEARER_AUTH_TOKEN` and a TypeBox body of exactly
-  `{lane, to, subject, html}` plus an optional bounded `tag`.
+  `{to, subject, html}` plus an optional bounded `tag`. The producer stamps
+  its configured `MAIL_LANE` into the job; clients cannot select a provider.
 - Success returns `200` with `{queued: true, jobId}`. It never sends inline.
 - A suppressed recipient returns 422; queue/Valkey failure returns a generic 503. Validation failures are 400 and bad auth is 401.
 - `GET /healthz` is trivial liveness. `GET /readyz` checks Valkey with a
   timeout. `POST /webhooks/:esp` remains a stub for verified bounce and
   complaint ingress.
 - BullMQ applies three attempts with exponential backoff and bounded job
-  retention. Suppression is checked at intake and again before SMTP.
-- At-least-once delivery can duplicate mail after an ambiguous SMTP
-  failure. Correlation makes this diagnosable, not idempotent.
+  retention. Suppression is checked at intake and again before sending.
+- At-least-once delivery can duplicate mail after an ambiguous provider
+  failure. MailPace HTTP retries use the job ID as its idempotency key;
+  correlation alone is not idempotency.
 
 The queue is also the trace boundary. Intake stamps a W3C carrier into the
 job; the worker extracts it and continues the same trace. Keep
 `requireParentSpan` enabled so BullMQ polling does not create unrelated
 queue-store traces.
 
-Each lane uses a pooled SMTP transport with up to 5 connections and 100
-messages per connection. Startup emits `smtp.pool.configured` per lane with
-the lane and pool bounds; `smtp.send` remains the per-attempt latency span.
+Each lane retains a pooled SMTP transport with up to 5 connections and 100
+messages per connection. MailPace and Maileroo can instead use their HTTP APIs
+with `DELIVERY_METHOD=http`; King is SMTP-only. Startup emits
+`smtp.pool.configured` per lane, and each attempt uses `smtp.send` or
+`http.send` according to the selected method.
 
 ## Logging and PII
 
@@ -102,16 +113,16 @@ classes, numeric provider codes, and explicitly allowlisted job facts.
 
 `src/lib/errors.ts` maps each `ErrorCode` to its event, optional HTTP
 response, and exact safe context. `AppError` is one coded error type, not a
-subclass hierarchy. Queue, suppression, and SMTP adapters translate
-technical failures without logging them.
+subclass hierarchy. Queue, suppression, and lane adapters translate technical
+failures without logging them.
 
 HTTP and worker boundaries differ deliberately:
 
 - Intake records a sanitized exception, sets span `ERROR`, emits one event,
   and returns the registered safe response.
-- The worker records sanitized exceptions on both `send.process` and
-  `smtp.send`, emits one event per failed attempt with retry facts, then
-  rethrows so BullMQ retries normally.
+- The worker records sanitized exceptions on both `send.process` and the
+  selected `smtp.send` or `http.send` span, emits one event per failed attempt
+  with retry facts, then rethrows so BullMQ retries normally.
 - `worker.on("failed")` does not log the same failure again. Background
   worker and Valkey `error` events have separate recovery events.
 
@@ -131,7 +142,7 @@ Shutdown handles `SIGTERM` and `SIGINT` once, in dependency order:
 1. Stop HTTP intake.
 2. Close the queue against new work.
 3. Drain the worker.
-4. Close SMTP transports.
+4. Close lane transports.
 5. Close Valkey.
 6. Flush OTel last.
 
@@ -161,8 +172,9 @@ The runtime image runs from source with the preload because a compiled binary
 would bypass instrumentation.
 
 Only secret-bearing values live in `mail-queue-env` and `mail-producer-env`.
-Plain config, including the OTLP endpoint, lives in chart values. Each
-secret key is injected by its own `secretKeyRef`.
+Plain config, including `MAIL_LANE`, `DELIVERY_METHOD`, and the OTLP endpoint,
+lives in chart values. Each secret key is injected by its own `secretKeyRef`;
+HTTP API credentials are optional so SMTP-only deployments need not create them.
 
 The Bull Board dashboard is co-located on the mail VM at
 `10.10.0.150:3000`, read-only, basic auth, VPN-only.

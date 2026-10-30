@@ -28,7 +28,37 @@ describe("env report", () => {
       source: "default",
     });
     expect(rows.LOG_LEVEL.display).toBe("info");
+    expect(rows.DELIVERY_METHOD.display).toBe("smtp");
+    expect(rows.MAIL_LANE.display).toBe("mailpace");
     expect(rows.OTEL_RESOURCE_ATTRIBUTES.display).toBe("");
+  });
+
+  test("requires an API credential only for the selected HTTP lane", () => {
+    const env = {
+      ...VALID,
+      DELIVERY_METHOD: "http",
+      MAIL_LANE: "maileroo",
+    };
+    const missing = buildEnvReport(env);
+    expect(missing.ok).toBe(false);
+    expect(missing.errors.join("; ")).toContain("MAILEROO_API_KEY");
+
+    const configured = buildEnvReport({
+      ...env,
+      MAILEROO_API_KEY: "maileroo-api-secret",
+    });
+    expect(configured.ok).toBe(true);
+    expect(renderEnvReport(configured).includes("maileroo-api-secret")).toBe(
+      false,
+    );
+
+    const king = buildEnvReport({
+      ...VALID,
+      DELIVERY_METHOD: "http",
+      MAIL_LANE: "king",
+    });
+    expect(king.ok).toBe(false);
+    expect(king.errors.join("; ")).toContain("not supported for the king lane");
   });
 
   test("reports missing values without throwing or leaking secrets", () => {

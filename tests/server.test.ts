@@ -30,6 +30,7 @@ const deps: ServerDeps = {
       member === "bounced@x.io" ? 1 : 0,
   },
   token: "test-token",
+  lane: "mailpace",
   log: {
     event: (name: EventName, payload: object) => {
       events.push({ name, payload });
@@ -55,7 +56,6 @@ const send = (body: unknown, token = "test-token", extraHeaders = {}) =>
   });
 
 const valid = {
-  lane: "mailpace",
   to: "a@b.io",
   subject: "s",
   html: "<html><body>code</body></html>",
@@ -70,15 +70,8 @@ describe("app", () => {
     expect((await send(valid, "wrong")).status).toBe(401);
   });
 
-  test("send with an unknown lane is 400", async () => {
-    expect((await send({ ...valid, lane: "nope" })).status).toBe(400);
-  });
-
-  test("send accepts the Maileroo lane", async () => {
-    sent.length = 0;
-    const res = await send({ ...valid, lane: "maileroo" });
-    expect(res.status).toBe(200);
-    expect(sent[0].lane).toBe("maileroo");
+  test("send with a client-supplied lane is 400", async () => {
+    expect((await send({ ...valid, lane: "maileroo" })).status).toBe(400);
   });
 
   test("send to a suppressed address is 422", async () => {
@@ -123,6 +116,7 @@ describe("app", () => {
     expect(await res.json()).toEqual({ queued: true, jobId: "1" });
     expect(sent).toHaveLength(1);
     expect(sent[0].to).toBe("a@b.io");
+    expect(sent[0].lane).toBe("mailpace");
     expect(sent[0].tag).toBeUndefined();
   });
 

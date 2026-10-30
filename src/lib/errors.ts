@@ -5,6 +5,7 @@ export const ErrorCode = {
   INTAKE_SUPPRESSION_FAILED: "INTAKE_SUPPRESSION_FAILED",
   WORKER_SUPPRESSION_FAILED: "WORKER_SUPPRESSION_FAILED",
   SMTP_SEND_FAILED: "SMTP_SEND_FAILED",
+  HTTP_SEND_FAILED: "HTTP_SEND_FAILED",
   JOB_PROCESS_FAILED: "JOB_PROCESS_FAILED",
   SHUTDOWN_FAILED: "SHUTDOWN_FAILED",
 } as const;
@@ -41,6 +42,10 @@ export const ERRORS = {
       smtpCode?: string;
       responseCode?: number;
     },
+  },
+  [ErrorCode.HTTP_SEND_FAILED]: {
+    event: "mail.job.failed",
+    context: {} as { cause: string; responseCode?: number },
   },
   [ErrorCode.JOB_PROCESS_FAILED]: {
     event: "mail.job.failed",
@@ -85,6 +90,11 @@ export const jobError = (err: unknown): AppError =>
     : new AppError(ErrorCode.JOB_PROCESS_FAILED, {
         cause: errorClass(err),
       });
+
+export const httpError = (err: unknown): AppError =>
+  err instanceof AppError
+    ? err
+    : new AppError(ErrorCode.HTTP_SEND_FAILED, { cause: errorClass(err) });
 
 export const smtpError = (err: unknown): AppError => {
   if (err instanceof AppError) return err;

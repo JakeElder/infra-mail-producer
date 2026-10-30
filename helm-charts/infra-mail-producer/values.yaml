@@ -16,6 +16,9 @@ secretEnv:
     secret: mail-producer-env
   - name: MAILPACE_PASSWORD
     secret: mail-producer-env
+  - name: MAILPACE_API_TOKEN
+    secret: mail-producer-env
+    optional: true
   - name: KING_SMTP_USERNAME
     secret: mail-producer-env
   - name: KING_SMTP_PASSWORD
@@ -24,9 +27,16 @@ secretEnv:
     secret: mail-producer-env
   - name: MAILEROO_SMTP_PASSWORD
     secret: mail-producer-env
+  - name: MAILEROO_API_KEY
+    secret: mail-producer-env
+    optional: true
 
 # non-secret config; only secret-bearing values go in the *-env secrets
 env:
+  - name: DELIVERY_METHOD
+    value: "smtp"
+  - name: MAIL_LANE
+    value: "mailpace"
   - name: TZ
     value: "Asia/Bangkok"
   - name: OTEL_ENABLED
