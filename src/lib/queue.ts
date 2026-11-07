@@ -14,15 +14,15 @@ export function valkeyConnection(valkeyUrl: string) {
   };
 }
 
-// attempts>1 makes at-least-once real; retention bounds job history so the
-// noeviction Valkey cannot fill with it.
+// attempts>1 makes at-least-once real. Completed history is bounded by age
+// and count because noeviction turns unbounded retention into write failures.
 export function makeQueue(connection: ReturnType<typeof valkeyConnection>) {
   return new Queue<JobData>("mail", {
     connection,
     defaultJobOptions: {
       attempts: 3,
       backoff: { type: "exponential", delay: 5_000 },
-      removeOnComplete: { age: 86_400 },
+      removeOnComplete: { age: 3_600, count: 1_000 },
       removeOnFail: { age: 7 * 86_400 },
     },
   });
