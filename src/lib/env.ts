@@ -27,6 +27,9 @@ export const SPEC = {
   MAILPACE_USERNAME: { validator: str(), mask: maskToken },
   MAILPACE_PASSWORD: { validator: str(), mask: maskToken },
   MAILPACE_API_TOKEN: { validator: str({ default: "" }), mask: maskToken },
+  MAILPACE_API_URL: {
+    validator: str({ default: "https://app.mailpace.com/api/v1/send" }),
+  },
   KING_SMTP_USERNAME: { validator: str(), mask: maskToken },
   KING_SMTP_PASSWORD: { validator: str(), mask: maskToken },
   MAILEROO_SMTP_USERNAME: { validator: str(), mask: maskToken },

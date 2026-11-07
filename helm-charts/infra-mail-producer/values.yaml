@@ -37,6 +37,11 @@ secretEnv:
 env:
   - name: DELIVERY_METHOD
     value: "http"
+  - name: MAILPACE_API_URL
+    value: "https://app.mailpace.com/api/v1/send"
+  # esp-double endpoint; swap with MAILPACE_API_URL above when enabling:
+  # - name: MAILPACE_API_URL
+  #   value: "http://10.10.0.180:8080/api/v1/send"
   - name: RUNTIME_CONFIG_BACKEND
     value: "valkey"
   - name: RUNTIME_CONFIG_NAMESPACE

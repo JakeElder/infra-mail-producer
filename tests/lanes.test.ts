@@ -1,8 +1,10 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { createServer, type Server, type Socket } from "node:net";
 
+const defaultMailPaceApiUrl = "https://app.mailpace.com/api/v1/send";
 const settings = {
   DELIVERY_METHOD: "http",
+  MAILPACE_API_URL: defaultMailPaceApiUrl,
   MAILPACE_USERNAME: "lane-user-a",
   MAILPACE_PASSWORD: "lane-pass-a",
   MAILPACE_API_TOKEN: "mailpace-token",
@@ -52,6 +54,7 @@ const kingPoolOptions = (): PoolOptions =>
 describe("HTTP lanes", () => {
   beforeEach(() => {
     settings.DELIVERY_METHOD = "http";
+    settings.MAILPACE_API_URL = defaultMailPaceApiUrl;
     global.fetch = originalFetch;
   });
 
@@ -82,6 +85,20 @@ describe("HTTP lanes", () => {
       htmlbody: "<html></html>",
       tags: ["2pm-web:verification:abc"],
     });
+  });
+
+  test("MailPace sends to the configured API URL", async () => {
+    settings.MAILPACE_API_URL = "http://10.10.0.180:8080/api/v1/send";
+    const calls: string[] = [];
+    global.fetch = mock((url: unknown) => {
+      calls.push(String(url));
+      return Promise.resolve(Response.json({ id: 456 }, { status: 200 }));
+    }) as unknown as typeof fetch;
+
+    await expect(sendLaneMail("mailpace", message)).resolves.toEqual({
+      messageId: "456",
+    });
+    expect(calls).toEqual(["http://10.10.0.180:8080/api/v1/send"]);
   });
 
   test("Maileroo sends native correlation tags and returns its reference ID", async () => {

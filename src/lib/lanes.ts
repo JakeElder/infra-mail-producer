@@ -85,7 +85,7 @@ export const lanes: Record<LaneName, Lane> = {
     }),
     sendHttp: async (message) => {
       const result = (await post(
-        "https://app.mailpace.com/api/v1/send",
+        config.MAILPACE_API_URL,
         {
           "MailPace-Server-Token": config.MAILPACE_API_TOKEN,
           "Idempotency-Key": message.jobId,

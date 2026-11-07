@@ -29,6 +29,11 @@ describe("env report", () => {
     });
     expect(rows.LOG_LEVEL.display).toBe("info");
     expect(rows.DELIVERY_METHOD.display).toBe("smtp");
+    expect(rows.MAILPACE_API_URL).toEqual({
+      key: "MAILPACE_API_URL",
+      display: "https://app.mailpace.com/api/v1/send",
+      source: "default",
+    });
     expect(rows.RUNTIME_CONFIG_BACKEND.display).toBe("file");
     expect(rows.RUNTIME_CONFIG_NAMESPACE.display).toBe("infra-mail-producer");
     expect(rows.OTEL_RESOURCE_ATTRIBUTES.display).toBe("");

@@ -44,18 +44,19 @@ HTTP delivery requires both runtime-selectable provider credentials:
 
 Defaults:
 
-| Key                        | Default               |
-| -------------------------- | --------------------- |
-| `PORT`                     | `8080`                |
-| `LOG_LEVEL`                | `info`                |
-| `DELIVERY_METHOD`          | `smtp`                |
-| `RUNTIME_CONFIG_BACKEND`   | `file`                |
-| `RUNTIME_CONFIG_FILE`      | `./tmp/runtime-config.json` |
-| `RUNTIME_CONFIG_VALKEY_DSN` | empty                |
-| `RUNTIME_CONFIG_NAMESPACE` | `infra-mail-producer` |
-| `OTEL_ENABLED`             | `false`               |
-| `OTEL_SERVICE_NAME`        | `infra-mail-producer` |
-| `OTEL_RESOURCE_ATTRIBUTES` | empty                 |
+| Key                         | Default                                |
+| --------------------------- | -------------------------------------- |
+| `PORT`                      | `8080`                                 |
+| `LOG_LEVEL`                 | `info`                                 |
+| `DELIVERY_METHOD`           | `smtp`                                 |
+| `MAILPACE_API_URL`          | `https://app.mailpace.com/api/v1/send` |
+| `RUNTIME_CONFIG_BACKEND`    | `file`                                 |
+| `RUNTIME_CONFIG_FILE`       | `./tmp/runtime-config.json`            |
+| `RUNTIME_CONFIG_VALKEY_DSN` | empty                                  |
+| `RUNTIME_CONFIG_NAMESPACE`  | `infra-mail-producer`                  |
+| `OTEL_ENABLED`              | `false`                                |
+| `OTEL_SERVICE_NAME`         | `infra-mail-producer`                  |
+| `OTEL_RESOURCE_ATTRIBUTES`  | empty                                  |
 
 `src/lib/env.ts` owns validators and maskers; `src/lib/config.ts` validates
 before Valkey, SMTP, or HTTP resources open. Invalid env prints the masked
@@ -91,7 +92,11 @@ a runtime switch does not retag jobs already in the queue.
 
 Each lane retains a pooled SMTP transport with up to 5 connections and 100
 messages per connection. MailPace and Maileroo can instead use their HTTP APIs
-with `DELIVERY_METHOD=http`; King is SMTP-only. Startup emits
+with `DELIVERY_METHOD=http`; King is SMTP-only. `MAILPACE_API_URL` is the full
+MailPace send endpoint and defaults to the real provider URL. Set it to the
+esp-double endpoint only in the staging double profile, keeping the `mailpace`
+lane and request contract unchanged. Cluster workloads reach the double through
+the VM bridge IP rather than Tailscale MagicDNS. Startup emits
 `smtp.pool.configured` per lane, and each attempt uses `smtp.send` or
 `http.send` according to the selected method.
 
