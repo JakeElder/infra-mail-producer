@@ -10,25 +10,37 @@ type TestJob = {
   data: JobData;
   attemptsMade: number;
   opts: { attempts: number };
+  timestamp: number;
+  processedOn?: number;
 };
 
 let processJob: (job: TestJob) => Promise<void>;
 let workerError: ((err: Error) => void) | undefined;
+let workerOptions: { concurrency: number } | undefined;
 let mails: Record<string, unknown>[];
 let throws: Error | null;
 const events: { name: EventName; payload: unknown }[] = [];
 
 mock.module("bullmq", () => ({
   Worker: class {
-    constructor(_queue: string, fn: (job: TestJob) => Promise<void>) {
+    constructor(
+      _queue: string,
+      fn: (job: TestJob) => Promise<void>,
+      options: { concurrency: number },
+    ) {
       processJob = fn;
+      workerOptions = options;
     }
     on(event: string, fn: (err: Error) => void): void {
       if (event === "error") workerError = fn;
     }
   },
 }));
-const settings = { LOG_LEVEL: "info", DELIVERY_METHOD: "smtp" };
+const settings = {
+  LOG_LEVEL: "info",
+  DELIVERY_METHOD: "smtp",
+  WORKER_CONCURRENCY: 5,
+};
 mock.module("../src/lib/config", () => ({ config: settings }));
 mock.module("../src/lib/lanes", () => ({
   sendLaneMail: (lane: string, msg: Record<string, unknown>) => {
@@ -39,7 +51,7 @@ mock.module("../src/lib/lanes", () => ({
   closeLanes: () => {},
 }));
 
-const { makeWorker } = await import("../src/worker");
+const { makeWorker, enqueueToProcessDelayMs } = await import("../src/worker");
 
 const store = {
   sismember: (_key: string, member: string) =>
@@ -53,18 +65,26 @@ const log = {
 
 makeWorker({ connection: null as never, store, log });
 
-const job = (over: Partial<JobData> = {}): TestJob => ({
-  id: "job-1",
-  attemptsMade: 0,
-  opts: { attempts: 3 },
-  data: {
-    lane: "mailpace",
-    to: "a@b.io",
-    subject: "s",
-    html: "<html></html>",
-    ...over,
-  },
-});
+const job = (
+  over: Partial<JobData> &
+    Partial<Pick<TestJob, "timestamp" | "processedOn">> = {},
+): TestJob => {
+  const { timestamp = 1_000, processedOn = 2_500, ...data } = over;
+  return {
+    id: "job-1",
+    attemptsMade: 0,
+    opts: { attempts: 3 },
+    timestamp,
+    processedOn,
+    data: {
+      lane: "mailpace",
+      to: "a@b.io",
+      subject: "s",
+      html: "<html></html>",
+      ...data,
+    },
+  };
+};
 
 beforeEach(() => {
   mails = [];
@@ -91,6 +111,39 @@ describe("worker", () => {
   test("omits the tag when absent and tolerates a missing carrier", async () => {
     await processJob(job());
     expect(mails[0].tag).toBeUndefined();
+  });
+
+  test("worker concurrency comes from validated config, defaulting to 5", () => {
+    expect(workerOptions?.concurrency).toBe(5);
+    settings.WORKER_CONCURRENCY = 12;
+    makeWorker({ connection: null as never, store, log });
+    expect(workerOptions?.concurrency).toBe(12);
+    settings.WORKER_CONCURRENCY = 5;
+  });
+
+  test("computes enqueue-to-process delay from BullMQ job timestamps", () => {
+    expect(
+      enqueueToProcessDelayMs({ timestamp: 1_000, processedOn: 2_500 }),
+    ).toBe(1_500);
+    expect(enqueueToProcessDelayMs({ timestamp: 3_000 }, () => 3_750)).toBe(
+      750,
+    );
+    expect(
+      enqueueToProcessDelayMs({ timestamp: 5_000, processedOn: 4_900 }),
+    ).toBe(0);
+  });
+
+  test("attributes enqueue-to-process delay to the send.process span and sent event", async () => {
+    await processJob(job({ timestamp: 1_000, processedOn: 2_500 }));
+    await provider.forceFlush();
+    const span = memory
+      .getFinishedSpans()
+      .find((s) => s.name === "send.process");
+    expect(span?.attributes["mail.queue.delay_ms"]).toBe(1_500);
+    expect(events.at(-1)).toMatchObject({
+      name: "mail.send.sent",
+      payload: { queueDelayMs: 1_500 },
+    });
   });
 
   test("uses an HTTP send span when configured", async () => {

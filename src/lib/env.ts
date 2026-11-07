@@ -1,8 +1,28 @@
-import { bool, cleanEnv, port, str, type ValidatorSpec } from "envalid";
+import {
+  bool,
+  cleanEnv,
+  EnvError,
+  makeValidator,
+  port,
+  str,
+  type ValidatorSpec,
+} from "envalid";
 
 const maskDsn = (value: string): string =>
   value.replace(/(\/\/[^:/]*:)[^@]*@/, "$1****@");
 const maskToken = (value: string): string => `[set, ${value.length} chars]`;
+
+// num() cannot bound a range: concurrency below 1 stalls the worker, and
+// triple digits on one pod would swamp the ESP lanes before helping.
+const workerConcurrency = makeValidator<number>((input) => {
+  const value = Number(input);
+  if (!Number.isInteger(value) || value < 1 || value > 100) {
+    throw new EnvError(
+      `Invalid worker concurrency "${input}": expected an integer 1-100`,
+    );
+  }
+  return value;
+});
 
 /** Env validators and display masking share one declaration site. */
 export const SPEC = {
@@ -41,6 +61,7 @@ export const SPEC = {
   OTEL_BAGGAGE_EGRESS_HOSTS: { validator: str({ default: "" }) },
   OTEL_RESOURCE_ATTRIBUTES: { validator: str({ default: "" }) },
   PORT: { validator: port({ default: 8080 }) },
+  WORKER_CONCURRENCY: { validator: workerConcurrency({ default: 5 }) },
   LOG_LEVEL: { validator: str({ default: "info" }) },
 } satisfies Record<
   string,

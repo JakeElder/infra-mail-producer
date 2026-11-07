@@ -47,6 +47,7 @@ Defaults:
 | Key                         | Default                                |
 | --------------------------- | -------------------------------------- |
 | `PORT`                      | `8080`                                 |
+| `WORKER_CONCURRENCY`        | `5`                                    |
 | `LOG_LEVEL`                 | `info`                                 |
 | `DELIVERY_METHOD`           | `smtp`                                 |
 | `MAILPACE_API_URL`          | `https://app.mailpace.com/api/v1/send` |

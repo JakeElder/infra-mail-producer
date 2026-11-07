@@ -27,6 +27,11 @@ describe("env report", () => {
       display: "8080",
       source: "default",
     });
+    expect(rows.WORKER_CONCURRENCY).toEqual({
+      key: "WORKER_CONCURRENCY",
+      display: "5",
+      source: "default",
+    });
     expect(rows.LOG_LEVEL.display).toBe("info");
     expect(rows.DELIVERY_METHOD.display).toBe("smtp");
     expect(rows.MAILPACE_API_URL).toEqual({
@@ -37,6 +42,17 @@ describe("env report", () => {
     expect(rows.RUNTIME_CONFIG_BACKEND.display).toBe("file");
     expect(rows.RUNTIME_CONFIG_NAMESPACE.display).toBe("infra-mail-producer");
     expect(rows.OTEL_RESOURCE_ATTRIBUTES.display).toBe("");
+  });
+
+  test("rejects worker concurrency outside the integer 1-100 range", () => {
+    for (const invalid of ["0", "abc", "2.5", "101"]) {
+      const report = buildEnvReport({ ...VALID, WORKER_CONCURRENCY: invalid });
+      expect(report.ok).toBe(false);
+      expect(report.errors.join("; ")).toContain("WORKER_CONCURRENCY");
+    }
+    expect(buildEnvReport({ ...VALID, WORKER_CONCURRENCY: "12" }).ok).toBe(
+      true,
+    );
   });
 
   test("requires API credentials for both runtime-selectable HTTP lanes", () => {

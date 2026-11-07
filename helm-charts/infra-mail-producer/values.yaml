@@ -37,6 +37,8 @@ secretEnv:
 env:
   - name: DELIVERY_METHOD
     value: "http"
+  - name: WORKER_CONCURRENCY
+    value: "5"
   # Real MailPace endpoint; restore when disabling the double:
   # - name: MAILPACE_API_URL
   #   value: "https://app.mailpace.com/api/v1/send"

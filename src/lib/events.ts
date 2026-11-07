@@ -61,6 +61,7 @@ export const EVENTS = {
       lane: LaneName;
       messageId: string;
       attempt: number;
+      queueDelayMs?: number;
     },
   },
   "smtp.pool.configured": {
