@@ -67,6 +67,9 @@ valkey:
 
 bullBoard:
   image: ghcr.io/felixmosh/bull-board:9.10.5
+  env:
+    - name: TZ
+      value: "Asia/Bangkok"
   resources:
     requests:
       cpu: 25m

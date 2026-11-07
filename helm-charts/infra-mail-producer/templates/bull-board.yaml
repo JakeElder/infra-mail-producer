@@ -43,6 +43,7 @@ spec:
                 secretKeyRef:
                   name: bull-board-env
                   key: BULL_BOARD_PASSWORD
+            {{- with .Values.bullBoard.env }}{{ toYaml . | nindent 12 }}{{- end }}
           resources: {{- toYaml .Values.bullBoard.resources | nindent 12 }}
           ports:
             - containerPort: 3000
