@@ -1,4 +1,7 @@
 import { diag, DiagConsoleLogger, DiagLogLevel } from "@opentelemetry/api";
+import { BaggageLogRecordProcessor } from "@opentelemetry/baggage-log-record-processor";
+import { BaggageSpanProcessor } from "@opentelemetry/baggage-span-processor";
+import { OTLPLogExporter } from "@opentelemetry/exporter-logs-otlp-http";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { IORedisInstrumentation } from "@opentelemetry/instrumentation-ioredis";
 import { PinoInstrumentation } from "@opentelemetry/instrumentation-pino";
@@ -8,9 +11,13 @@ import {
   processDetector,
   resourceFromAttributes,
 } from "@opentelemetry/resources";
+import { BatchLogRecordProcessor } from "@opentelemetry/sdk-logs";
 import { NodeSDK } from "@opentelemetry/sdk-node";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
 import { wrapFetch } from "./lib/otel";
+import { baggageEgressAllowed } from "./lib/baggage-egress";
 import { config } from "./lib/config";
+import { isE2EBaggageKey } from "./lib/e2e-baggage";
 import { buildEnvReport } from "./lib/env";
 import { Logger } from "./lib/log";
 
@@ -18,7 +25,7 @@ import { Logger } from "./lib/log";
 let sdk: NodeSDK | undefined;
 if (config.OTEL_ENABLED) {
   diag.setLogger(new DiagConsoleLogger(), DiagLogLevel.ERROR);
-  wrapFetch();
+  wrapFetch({ allowsBaggageEgress: baggageEgressAllowed });
   sdk = new NodeSDK({
     resource: resourceFromAttributes({
       "service.name": config.OTEL_SERVICE_NAME,
@@ -27,9 +34,25 @@ if (config.OTEL_ENABLED) {
     }),
     // Later detectors win, so explicit env resource attributes are last.
     resourceDetectors: [hostDetector, processDetector, envDetector],
-    traceExporter: new OTLPTraceExporter({
-      url: `${config.OTEL_EXPORTER_OTLP_ENDPOINT}/v1/traces`,
-    }),
+    // Providing spanProcessors or logRecordProcessors disables this SDK's
+    // exporter auto-configuration, so the batch processors are wired
+    // explicitly next to the baggage copiers.
+    spanProcessors: [
+      new BaggageSpanProcessor(isE2EBaggageKey),
+      new BatchSpanProcessor({
+        exporter: new OTLPTraceExporter({
+          url: `${config.OTEL_EXPORTER_OTLP_ENDPOINT}/v1/traces`,
+        }),
+      }),
+    ],
+    logRecordProcessors: [
+      new BaggageLogRecordProcessor(isE2EBaggageKey),
+      new BatchLogRecordProcessor({
+        exporter: new OTLPLogExporter({
+          url: `${config.OTEL_EXPORTER_OTLP_ENDPOINT}/v1/logs`,
+        }),
+      }),
+    ],
     // requireParentSpan avoids a trace for every BullMQ polling command.
     instrumentations: [
       new IORedisInstrumentation({

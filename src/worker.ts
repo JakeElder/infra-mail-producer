@@ -16,6 +16,7 @@ import type { valkeyConnection } from "./lib/queue";
 import { sendLaneMail } from "./lib/lanes";
 import { isSuppressed } from "./lib/suppression";
 import type { JobData } from "./lib/schema";
+import { withE2EBaggage } from "./lib/e2e-baggage";
 import { context, propagation, tracer } from "./lib/otel";
 
 export type WorkerDeps = {
@@ -32,7 +33,9 @@ export function makeWorker({ connection, store, log }: WorkerDeps) {
       const jobId = String(job.id);
       const attempt = job.attemptsMade + 1;
       const maxAttempts = job.opts.attempts ?? 1;
-      const carried = propagation.extract(context.active(), _trace ?? {});
+      const carried = withE2EBaggage(
+        propagation.extract(context.active(), _trace ?? {}),
+      );
       return context.with(carried, () =>
         tracer.startActiveSpan(
           "send.process",

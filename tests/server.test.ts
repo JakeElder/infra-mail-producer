@@ -155,6 +155,27 @@ describe("app", () => {
     });
   });
 
+  test("threads sanitized e2e baggage into the job carrier", async () => {
+    sent.length = 0;
+    const res = await send(valid, "test-token", {
+      baggage:
+        "e2e.suite=2pm-web-mail-flow,e2e.run_id=01234567-89ab-cdef-0123-456789abcdef,recipient=a@b.io",
+    });
+    expect(res.status).toBe(200);
+    expect(sent[0]._trace?.baggage).toBe(
+      "e2e.suite=2pm-web-mail-flow,e2e.run_id=01234567-89ab-cdef-0123-456789abcdef",
+    );
+  });
+
+  test("drops baggage whose values fail validation", async () => {
+    sent.length = 0;
+    const res = await send(valid, "test-token", {
+      baggage: "e2e.suite=UPPER,e2e.run_id=not-a-uuid",
+    });
+    expect(res.status).toBe(200);
+    expect(sent[0]._trace?.baggage).toBeUndefined();
+  });
+
   test("stamps the enqueue span's context with no inbound trace", async () => {
     sent.length = 0;
     await send(valid);

@@ -9,6 +9,7 @@ import { httpFailure, recordFailure } from "./lib/failure";
 import { queueError } from "./lib/errors";
 import { isSuppressed } from "./lib/suppression";
 import { sendBodySchema, type JobData, type LaneName } from "./lib/schema";
+import { withE2EBaggage } from "./lib/e2e-baggage";
 import { context, propagation, tracer } from "./lib/otel";
 
 export type ServerDeps = {
@@ -44,9 +45,11 @@ export function makeApp({ queue, store, token, getLane, log }: ServerDeps) {
     tbValidator("json", sendBodySchema),
     async (c) => {
       const body = c.req.valid("json");
-      const inbound = propagation.extract(
-        context.active(),
-        Object.fromEntries(c.req.raw.headers.entries()),
+      const inbound = withE2EBaggage(
+        propagation.extract(
+          context.active(),
+          Object.fromEntries(c.req.raw.headers.entries()),
+        ),
       );
       return context.with(inbound, () =>
         tracer.startActiveSpan(

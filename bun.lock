@@ -8,11 +8,16 @@
         "@hono/typebox-validator": "^1.1.0",
         "@infra/runtime-config": "0.5.1",
         "@opentelemetry/api": "^1.10.0",
+        "@opentelemetry/baggage-log-record-processor": "^0.25.1",
+        "@opentelemetry/baggage-span-processor": "^0.6.1",
+        "@opentelemetry/exporter-logs-otlp-http": "^0.300.0",
         "@opentelemetry/exporter-trace-otlp-http": "^0.300.0",
         "@opentelemetry/instrumentation-ioredis": "^0.72.0",
         "@opentelemetry/instrumentation-pino": "^0.70.0",
         "@opentelemetry/resources": "^3.0.0",
+        "@opentelemetry/sdk-logs": "^3.0.0",
         "@opentelemetry/sdk-node": "^0.300.0",
+        "@opentelemetry/sdk-trace": "^3.0.0",
         "@sinclair/typebox": "^0.34.52",
         "bullmq": "^6.4.0",
         "diff": "^9.0.0",
@@ -27,7 +32,6 @@
       "devDependencies": {
         "@opentelemetry/context-async-hooks": "^3.0.0",
         "@opentelemetry/core": "^3.0.0",
-        "@opentelemetry/sdk-trace": "^3.0.0",
         "@types/nodemailer": "^8.0.2",
         "bun-types": "^1.4.4",
         "prettier": "^3.9.10",
@@ -63,6 +67,10 @@
     "@msgpackr-extract/msgpackr-extract-win32-x64": ["@msgpackr-extract/msgpackr-extract-win32-x64@3.0.4", "", { "os": "win32", "cpu": "x64" }, "sha512-CmCXPQrkbwExx3j946/PtHWHbYJiCRBRDl4BlkRQcJB/YOwQxJRTpoo7aTsortjgoJ1x7opzTSxn7C+ASSLVjQ=="],
 
     "@opentelemetry/api": ["@opentelemetry/api@1.10.0", "", {}, "sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ=="],
+
+    "@opentelemetry/baggage-log-record-processor": ["@opentelemetry/baggage-log-record-processor@0.25.1", "", { "dependencies": { "@opentelemetry/sdk-logs": "^3.0.0" }, "peerDependencies": { "@opentelemetry/api": "^1.10.0" } }, "sha512-+nue8113e1JkFsMpCJtWsYQBIv7uHnqpdjLzajYsAVp3g24V+qBnhlmAbNjOX7mBx/NIv2JW5GvWym2TT44bag=="],
+
+    "@opentelemetry/baggage-span-processor": ["@opentelemetry/baggage-span-processor@0.6.1", "", { "dependencies": { "@opentelemetry/sdk-trace": "^3.0.0" }, "peerDependencies": { "@opentelemetry/api": "^1.10.0" } }, "sha512-5qNF9aCw+Q5+hvdBYowDc3iG2vWB/rb934rmatRUB2leA0i9byVnyP8VWUkFoScCg4ePjdwzrLtRWRJDgRmOFA=="],
 
     "@opentelemetry/configuration": ["@opentelemetry/configuration@0.300.0", "", { "dependencies": { "@opentelemetry/core": "3.0.0", "yaml": "^2.8.3" }, "peerDependencies": { "@opentelemetry/api": "^1.9.0" } }, "sha512-vflvT+be02dmKt430t+XAQ2QvcPzjZODdVqMqbpuakuGk4i0zCZ7SyM9VOFHGuBV/HxfVlf3EvgHBGKob2P8TQ=="],
 

@@ -1,11 +1,18 @@
-import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { context, propagation, trace } from "@opentelemetry/api";
-import { W3CTraceContextPropagator } from "@opentelemetry/core";
+import { BaggageSpanProcessor } from "@opentelemetry/baggage-span-processor";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import {
+  CompositePropagator,
+  W3CBaggagePropagator,
+  W3CTraceContextPropagator,
+} from "@opentelemetry/core";
 import {
   InMemorySpanExporter,
   SimpleSpanProcessor,
   TracerProvider,
 } from "@opentelemetry/sdk-trace";
+
+import { isE2EBaggageKey } from "../src/lib/e2e-baggage";
 
 // The single global provider for the whole test process. bun test loads every
 // test file into one process and setGlobalTracerProvider is first-write-wins,
@@ -14,8 +21,18 @@ import {
 export const memory = new InMemorySpanExporter();
 
 export const provider = new TracerProvider({
-  spanProcessors: [new SimpleSpanProcessor({ exporter: memory })],
+  spanProcessors: [
+    // Mirrors the preload SDK: baggage entries become span attributes only
+    // when they pass the e2e key filter.
+    new BaggageSpanProcessor(isE2EBaggageKey),
+    new SimpleSpanProcessor({ exporter: memory }),
+  ],
 });
 trace.setGlobalTracerProvider(provider);
 context.setGlobalContextManager(new AsyncLocalStorageContextManager());
-propagation.setGlobalPropagator(new W3CTraceContextPropagator());
+// TraceContext + Baggage matches the preload SDK's default propagators.
+propagation.setGlobalPropagator(
+  new CompositePropagator({
+    propagators: [new W3CTraceContextPropagator(), new W3CBaggagePropagator()],
+  }),
+);

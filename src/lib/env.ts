@@ -38,6 +38,7 @@ export const SPEC = {
   OTEL_ENABLED: { validator: bool({ default: false }) },
   OTEL_SERVICE_NAME: { validator: str({ default: "infra-mail-producer" }) },
   OTEL_EXPORTER_OTLP_ENDPOINT: { validator: str() },
+  OTEL_BAGGAGE_EGRESS_HOSTS: { validator: str({ default: "" }) },
   OTEL_RESOURCE_ATTRIBUTES: { validator: str({ default: "" }) },
   PORT: { validator: port({ default: 8080 }) },
   LOG_LEVEL: { validator: str({ default: "info" }) },

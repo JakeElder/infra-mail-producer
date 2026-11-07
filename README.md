@@ -56,6 +56,7 @@ Defaults:
 | `RUNTIME_CONFIG_NAMESPACE`  | `infra-mail-producer`                  |
 | `OTEL_ENABLED`              | `false`                                |
 | `OTEL_SERVICE_NAME`         | `infra-mail-producer`                  |
+| `OTEL_BAGGAGE_EGRESS_HOSTS` | empty                                  |
 | `OTEL_RESOURCE_ATTRIBUTES`  | empty                                  |
 
 `src/lib/env.ts` owns validators and maskers; `src/lib/config.ts` validates
@@ -151,6 +152,15 @@ OTLP/HTTP. Resources include `service.name`,
 `deployment.environment.name` from `NODE_ENV`, and `oo.stream=apps`.
 Detectors run host, process, then env, so `OTEL_RESOURCE_ATTRIBUTES`
 overrides detected values such as `host.name`.
+
+Inbound W3C baggage from `/send` (and from each job's `_trace` carrier at
+the worker) is reduced to the validated e2e entries `e2e.suite` (a lowercase
+slug) and `e2e.run_id` (a UUID); arbitrary inbound baggage never enters
+telemetry or the queue carrier. Filtered baggage processors copy those two
+entries onto every span and log record as attributes. Baggage egress
+follows `lib/baggage-egress.ts`: loopback and private networks (the
+mail-test ESP double) and `OTEL_BAGGAGE_EGRESS_HOSTS` keep the baggage
+header; public ESP endpoints keep `traceparent` only.
 
 Shutdown handles `SIGTERM` and `SIGINT` once, in dependency order:
 
