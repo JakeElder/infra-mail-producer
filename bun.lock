@@ -6,7 +6,7 @@
       "name": "infra-mail-producer",
       "dependencies": {
         "@hono/typebox-validator": "^1.1.0",
-        "@infra/runtime-config": "0.5.0",
+        "@infra/runtime-config": "0.5.1",
         "@opentelemetry/api": "^1.10.0",
         "@opentelemetry/exporter-trace-otlp-http": "^0.300.0",
         "@opentelemetry/instrumentation-ioredis": "^0.72.0",
@@ -42,7 +42,7 @@
 
     "@hono/typebox-validator": ["@hono/typebox-validator@1.1.0", "", { "peerDependencies": { "hono": ">=3.9.0", "typebox": "^1.0.30" } }, "sha512-pmrNFo0yrNhsX24vyakyoW7SfEWKjHA0SH1y6UYPYjGXRZe0zSP3ipOiJVcWGD+US+ZA9m9+D4Z6GtW9Ev9cPA=="],
 
-    "@infra/runtime-config": ["@infra/runtime-config@0.5.0", "http://10.10.0.31:3000/api/packages/infra/npm/%40infra%2Fruntime-config/-/0.5.0/runtime-config-0.5.0.tgz", { "dependencies": { "@sinclair/typebox": "^0.34.52", "iovalkey": "^0.4.0" }, "peerDependencies": { "react": ">=18" }, "optionalPeers": ["react"] }, "sha512-rEd7y1npk0P5OiPXm/NinoQ6SYIgvHXQHwijsAm6uXFkHrohpkq/RxVheYuluwpJaOi3bO03242HFcV4EUm9pA=="],
+    "@infra/runtime-config": ["@infra/runtime-config@0.5.1", "http://10.10.0.31:3000/api/packages/infra/npm/%40infra%2Fruntime-config/-/0.5.1/runtime-config-0.5.1.tgz", { "dependencies": { "@sinclair/typebox": "^0.34.52", "iovalkey": "^0.4.0" }, "peerDependencies": { "react": ">=18" }, "optionalPeers": ["react"] }, "sha512-DzbFy9Kgh8u5gf/xjMEC1PTn8HXnTZbucbKEpH772kn1iFU47PP2e8bX0e1kdGtBLHGCowrWuvlzj3nuMOTvHw=="],
 
     "@ioredis/commands": ["@ioredis/commands@2.0.0", "", {}, "sha512-vrx0AE/T0h7cRZwfo1M39Cr+ZhZrkf0V8mQN75wucKCxCLD9l/VX6no3gFvrLqD1IlG/1LtzWovqEw3t0Vr9zg=="],
 
