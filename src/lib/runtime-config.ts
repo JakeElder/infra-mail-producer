@@ -3,7 +3,7 @@ import {
   type RuntimeConfigClient,
   type RuntimeConfigKeyDefinitions,
   type RuntimeConfigLogger,
-} from "@infra/runtime-config";
+} from "@infra/kv/runtime-config";
 import { structuredPatch } from "diff";
 import type { Config } from "./config";
 import { httpLaneSchema, laneSchema } from "./schema";
