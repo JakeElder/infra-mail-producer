@@ -9,8 +9,29 @@ export const laneSchema = Type.Union([
 export type LaneName = Static<typeof laneSchema>;
 export const laneNames = laneSchema.anyOf.map((l) => l.const);
 
+const weight = (minimum = 0) => Type.Integer({ minimum, maximum: 1_000_000 });
+const weightsWith = (enabledLane: LaneName) =>
+  Type.Object(
+    {
+      mailpace: weight(enabledLane === "mailpace" ? 1 : 0),
+      king: weight(enabledLane === "king" ? 1 : 0),
+      maileroo: weight(enabledLane === "maileroo" ? 1 : 0),
+      resend: weight(enabledLane === "resend" ? 1 : 0),
+    },
+    { additionalProperties: false },
+  );
+const laneWeightsSchema = Type.Union([
+  weightsWith("mailpace"),
+  weightsWith("king"),
+  weightsWith("maileroo"),
+  weightsWith("resend"),
+]);
+export const laneConfigSchema = Type.Union([laneSchema, laneWeightsSchema]);
+export type LaneWeights = Static<typeof laneWeightsSchema>;
+export type LaneConfig = Static<typeof laneConfigSchema>;
+
 // html rides in jobs on a noeviction Valkey, so intake bounds its size.
-// Unknown fields are rejected. The producer stamps the configured lane and
+// Unknown fields are rejected. The producer stamps the selected lane and
 // trace carrier after validation.
 export const sendBodySchema = Type.Object(
   {

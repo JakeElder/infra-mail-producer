@@ -9,6 +9,7 @@ import {
 } from "./lib/runtime-config";
 import { makeApp } from "./server";
 import { makeWorker } from "./worker";
+import { selectLane } from "./lib/routing";
 import { shutdownTelemetry } from "./instrument";
 
 // ioredis loads through require so the otel patch sees the real CJS module.
@@ -33,7 +34,7 @@ const app = makeApp({
   queue,
   store,
   token: config.BEARER_AUTH_TOKEN,
-  getLane: () => runtimeConfig.get("mail-lane"),
+  getLane: () => selectLane(runtimeConfig.get("mail-lane")),
   log,
 });
 const server = Bun.serve({ port: config.PORT, fetch: app.fetch });

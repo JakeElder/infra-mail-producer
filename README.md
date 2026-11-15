@@ -62,8 +62,9 @@ report and exits nonzero.
 ## HTTP and queue contract
 
 - `POST /send` requires bearer `BEARER_AUTH_TOKEN` and a TypeBox body of exactly
-  `{to, subject, html}` plus an optional bounded `tag`. The producer stamps
-  the current runtime `mail-lane` into the job; clients cannot select a provider.
+  `{to, subject, html}` plus an optional bounded `tag`. The producer selects
+  a lane from the current runtime `mail-lane` value and stamps it into the job;
+  clients cannot select a provider.
 - Success returns `200` with `{queued: true, jobId}`. It never sends inline.
 - A suppressed recipient returns 422; queue/Valkey failure returns a generic 503. Validation failures are 400 and bad auth is 401.
 - `GET /healthz` is trivial liveness. `GET /readyz` checks Valkey with a
@@ -81,11 +82,29 @@ job; the worker extracts it and continues the same trace. Keep
 queue-store traces.
 
 The runtime client hydrates before intake starts and subscribes for changes.
-The built-in fallback is `mailpace` when the runtime key is absent. Runtime
-values accept MailPace, King, Maileroo, and Resend over HTTP. Valkey uses
-`runtime-config:infra-mail-producer:mail-lane`, with JSON string values and the
-namespace's `changes` channel for invalidation. Selection occurs at enqueue;
-a runtime switch does not retag jobs already in the queue.
+The built-in fallback is `"mailpace"` when the runtime key is absent. Valkey
+uses `runtime-config:infra-mail-producer:mail-lane` and the namespace's
+`changes` channel for invalidation. The value accepts a legacy lane string or
+a complete weight map:
+
+```json
+{
+  "mailpace": 0,
+  "resend": 80,
+  "maileroo": 20,
+  "king": 0
+}
+```
+
+Weights are relative non-negative integers; they need not total 100. Every
+lane must be present, positive weights enable lanes, zero disables them, and
+at least one weight must be positive. Invalid updates retain the last known
+good value.
+
+Each intake makes an independent weighted random selection. Selection occurs
+at enqueue, so runtime changes do not retag queued jobs and BullMQ retries keep
+their original lane. Disabling a lane does not drain or reroute existing jobs,
+and provider failures do not fail over to another lane.
 
 Every lane sends through its HTTP API. King uses
 `https://kingmailer.org/api/v1/send/message` with `X-Server-API-Key` and its
@@ -94,7 +113,8 @@ alphabet and uses the job ID as its idempotency key. `MAILPACE_API_URL` is the
 full
 MailPace send endpoint and defaults to the real provider URL. Set it to the
 esp-double endpoint only in the staging double profile, keeping the `mailpace`
-lane and request contract unchanged. Cluster workloads reach the double through
+lane and request contract unchanged. Set its weight to zero when routing real
+mail while the double endpoint is configured. Cluster workloads reach the double through
 the VM bridge IP rather than Tailscale MagicDNS. Startup emits
 Each attempt uses an `http.send` span.
 
@@ -180,9 +200,9 @@ site for the Bun test process. Real logger and process-fatal behavior runs
 in isolated child processes.
 
 Tests cover intake and worker outcomes, trace carriers and span status,
-retry propagation, masked env output, and recipient/content exclusion from
-telemetry. CI runs frozen install, tests, and typecheck before building the
-image.
+retry propagation, weighted lane boundaries and validation, masked env output,
+and recipient/content exclusion from telemetry. CI runs frozen install,
+isolated tests, and typecheck before building the image.
 
 ## Deployment
 
@@ -190,7 +210,10 @@ CI on `develop` builds and pushes an `<8-char-sha>` image, then commits the
 chart tag back to `develop`; Argo CD syncs the stage environment. The image
 exists before git can reference it, and deployment commits use `[skip ci]`.
 The runtime image runs from source with the preload because a compiled binary
-would bypass instrumentation.
+would bypass instrumentation. Deploy the weighted-capable producer before
+applying an object-valued routing seed; older producers accept only lane
+strings. Legacy strings remain valid, so the producer rollout itself does not
+require a runtime change.
 
 Only secret-bearing values live in `mail-queue-env` and `mail-producer-env`.
 Plain config, including the runtime backend and namespace and the OTLP

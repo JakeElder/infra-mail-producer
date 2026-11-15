@@ -68,6 +68,42 @@ describe("lane runtime config", () => {
     }
   });
 
+  test("hydrates weights and retains the last good value after an invalid change", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "mail-producer-runtime-"));
+    temporaryDirectories.push(directory);
+    const path = join(directory, "runtime.json");
+    const weighted = { mailpace: 0, king: 0, maileroo: 1, resend: 3 };
+    await writeFile(path, JSON.stringify({ "mail-lane": weighted }));
+
+    let reportInvalid!: () => void;
+    const invalid = new Promise<void>((resolve) => {
+      reportInvalid = resolve;
+    });
+    const runtime = createLaneRuntimeConfig(
+      {
+        RUNTIME_CONFIG_BACKEND: "file",
+        RUNTIME_CONFIG_FILE: path,
+      } as Config,
+      { ...log, warn: reportInvalid },
+    );
+
+    try {
+      await runtime.start();
+      expect(runtime.get("mail-lane")).toEqual(weighted);
+
+      await writeFile(
+        path,
+        JSON.stringify({
+          "mail-lane": { mailpace: 0, king: 0, maileroo: 0, resend: 0 },
+        }),
+      );
+      await invalid;
+      expect(runtime.get("mail-lane")).toEqual(weighted);
+    } finally {
+      await runtime.close();
+    }
+  });
+
   test("formats structured values as a unified diff", () => {
     const diff = createRuntimeConfigDiff(
       { enabled: false, lanes: ["mailpace"] },

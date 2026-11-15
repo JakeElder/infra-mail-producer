@@ -6,7 +6,7 @@ import {
 } from "@infra/kv/runtime-config";
 import { structuredPatch } from "diff";
 import type { Config } from "./config";
-import { laneSchema } from "./schema";
+import { laneConfigSchema } from "./schema";
 
 export const createLaneRuntimeConfig = (
   settings: Config,
@@ -16,7 +16,7 @@ export const createLaneRuntimeConfig = (
     env: settings,
     keys: {
       "mail-lane": {
-        schema: laneSchema,
+        schema: laneConfigSchema,
         defaultValue: "mailpace",
       },
     },
