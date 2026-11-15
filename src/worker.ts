@@ -17,6 +17,13 @@ import { isSuppressed } from "./lib/suppression";
 import type { JobData } from "./lib/schema";
 import { withE2EBaggage } from "./lib/e2e-baggage";
 import { context, propagation, tracer } from "./lib/otel";
+import { mailLabels } from "./lib/correlation";
+import {
+  recordQueueDelay,
+  recordSendAttempt,
+  recordSendDuration,
+  recordSuppressed,
+} from "./lib/metrics";
 
 // job.timestamp is set at add(); processedOn when moveToActive locks the job,
 // so their delta is the enqueue-to-process wait. processedOn re-stamps each
@@ -46,13 +53,20 @@ export function makeWorker({ connection, store, log }: WorkerDeps) {
         propagation.extract(context.active(), _trace ?? {}),
       );
       const queueDelayMs = enqueueToProcessDelayMs(job);
+      const labels = mailLabels(lane, tag);
+      recordQueueDelay(labels, queueDelayMs);
+      let providerAttempted = false;
       return context.with(carried, () =>
         tracer.startActiveSpan(
           "send.process",
           { kind: SpanKind.CONSUMER },
           async (span) => {
             span.setAttribute("mail.job.id", jobId);
-            span.setAttribute("mail.lane", lane);
+            span.setAttributes({
+              "mail.lane": lane,
+              "mail.app": labels.app,
+              "mail.message.kind": labels.messageKind,
+            });
             span.setAttribute("mail.attempt", attempt);
             span.setAttribute("mail.queue.delay_ms", queueDelayMs);
             try {
@@ -71,13 +85,24 @@ export function makeWorker({ connection, store, log }: WorkerDeps) {
                   lane,
                   jobId,
                   attempt,
+                  app: labels.app,
+                  messageKind: labels.messageKind,
                 });
+                recordSuppressed(labels, "process");
                 return;
               }
+              providerAttempted = true;
+              const sendStartedAt = performance.now();
+              let sendResult: "sent" | "error" = "sent";
               await tracer.startActiveSpan(
                 "http.send",
                 { kind: SpanKind.CLIENT },
                 async (inner) => {
+                  inner.setAttributes({
+                    "mail.lane": lane,
+                    "mail.app": labels.app,
+                    "mail.message.kind": labels.messageKind,
+                  });
                   try {
                     const info = await sendLaneMail(lane, {
                       jobId,
@@ -92,18 +117,33 @@ export function makeWorker({ connection, store, log }: WorkerDeps) {
                       messageId: info.messageId,
                       attempt,
                       queueDelayMs,
+                      app: labels.app,
+                      messageKind: labels.messageKind,
                     });
+                    recordSendAttempt(labels, "sent");
                   } catch (err) {
+                    sendResult = "error";
                     const failure = httpError(err);
                     recordFailure(inner, failure);
                     throw failure;
                   } finally {
+                    recordSendDuration(
+                      labels,
+                      performance.now() - sendStartedAt,
+                      sendResult,
+                    );
                     inner.end();
                   }
                 },
               );
             } catch (err) {
               const failure = jobError(err);
+              if (providerAttempted) {
+                recordSendAttempt(
+                  labels,
+                  attempt < maxAttempts ? "retry" : "failed",
+                );
+              }
               recordFailure(span, failure);
               logFailure(
                 failure,
@@ -113,6 +153,8 @@ export function makeWorker({ connection, store, log }: WorkerDeps) {
                   attempt,
                   maxAttempts,
                   willRetry: attempt < maxAttempts,
+                  app: labels.app,
+                  messageKind: labels.messageKind,
                 },
                 log,
               );

@@ -11,6 +11,8 @@ import { isSuppressed } from "./lib/suppression";
 import { sendBodySchema, type JobData, type LaneName } from "./lib/schema";
 import { withE2EBaggage } from "./lib/e2e-baggage";
 import { context, propagation, tracer } from "./lib/otel";
+import { mailLabels, type MailLabels } from "./lib/correlation";
+import { recordEnqueueAccepted, recordSuppressed } from "./lib/metrics";
 
 export type ServerDeps = {
   queue: {
@@ -58,8 +60,15 @@ export function makeApp({ queue, store, token, getLane, log }: ServerDeps) {
           async (span) => {
             let operation: "suppression.check" | "queue.add" =
               "suppression.check";
+            let labels: MailLabels | undefined;
             try {
               const lane = getLane();
+              labels = mailLabels(lane, body.tag);
+              span.setAttributes({
+                "mail.lane": labels.lane,
+                "mail.app": labels.app,
+                "mail.message.kind": labels.messageKind,
+              });
               if (
                 await pTimeout(isSuppressed(store, body.to), {
                   milliseconds: 1_000,
@@ -69,7 +78,10 @@ export function makeApp({ queue, store, token, getLane, log }: ServerDeps) {
                 log.event("mail.send.suppressed", {
                   stage: "enqueue",
                   lane,
+                  app: labels.app,
+                  messageKind: labels.messageKind,
                 });
+                recordSuppressed(labels, "enqueue");
                 return c.text("suppressed", 422);
               }
               operation = "queue.add";
@@ -82,16 +94,18 @@ export function makeApp({ queue, store, token, getLane, log }: ServerDeps) {
               if (job.id === undefined) throw new Error("missing job id");
               const jobId = String(job.id);
               span.setAttribute("mail.job.id", jobId);
-              span.setAttribute("mail.lane", lane);
               log.event("mail.enqueue.accepted", {
                 jobId,
                 lane,
+                app: labels.app,
+                messageKind: labels.messageKind,
               });
+              recordEnqueueAccepted(labels);
               return c.json({ queued: true, jobId });
             } catch (err) {
               const failure = queueError(operation, err);
               recordFailure(span, failure);
-              const response = httpFailure(failure, log);
+              const response = httpFailure(failure, log, labels ?? {});
               return c.text(response.message, response.status);
             } finally {
               span.end();

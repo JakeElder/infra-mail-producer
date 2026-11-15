@@ -1,4 +1,5 @@
 import type { LaneName } from "./schema";
+import type { CorrelationDimensions } from "./correlation";
 
 type EventDefinition = {
   level: "debug" | "info" | "warn" | "error";
@@ -6,7 +7,7 @@ type EventDefinition = {
   payload: object;
 };
 
-export type FailurePayload = {
+export type FailurePayload = Partial<CorrelationDimensions> & {
   err: string;
   code?: string;
   cause?: string;
@@ -35,7 +36,7 @@ export const EVENTS = {
   "mail.enqueue.accepted": {
     level: "info",
     message: "mail enqueue accepted",
-    payload: {} as { jobId: string; lane: LaneName },
+    payload: {} as CorrelationDimensions & { jobId: string; lane: LaneName },
   },
   "mail.enqueue.failed": {
     level: "error",
@@ -45,7 +46,7 @@ export const EVENTS = {
   "mail.send.suppressed": {
     level: "info",
     message: "mail send suppressed",
-    payload: {} as {
+    payload: {} as CorrelationDimensions & {
       stage: "enqueue" | "process";
       lane: LaneName;
       jobId?: string;
@@ -55,7 +56,7 @@ export const EVENTS = {
   "mail.send.sent": {
     level: "info",
     message: "mail sent",
-    payload: {} as {
+    payload: {} as CorrelationDimensions & {
       jobId: string;
       lane: LaneName;
       messageId: string;

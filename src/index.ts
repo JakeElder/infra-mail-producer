@@ -10,6 +10,7 @@ import {
 import { makeApp } from "./server";
 import { makeWorker } from "./worker";
 import { selectLane } from "./lib/routing";
+import { registerQueueMetrics } from "./lib/metrics";
 import { shutdownTelemetry } from "./instrument";
 
 // ioredis loads through require so the otel patch sees the real CJS module.
@@ -28,6 +29,7 @@ watchRuntimeConfigChanges(runtimeConfig, ({ diff }) => {
 
 const connection = valkeyConnection(config.VALKEY_URL);
 const queue = makeQueue(connection);
+registerQueueMetrics(queue);
 const store = new Redis(config.VALKEY_URL);
 const log = Logger;
 const app = makeApp({

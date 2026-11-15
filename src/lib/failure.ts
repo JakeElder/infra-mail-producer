@@ -36,8 +36,9 @@ export const logFailure = (
 export const httpFailure = (
   err: unknown,
   log: Pick<typeof Logger, "event"> = Logger,
+  fields: Partial<FailurePayload> = {},
 ): { status: 500 | 503; message: string } => {
-  logFailure(err, {}, log);
+  logFailure(err, fields, log);
   if (err instanceof AppError) {
     const definition = ERRORS[err.code as ErrorCode];
     if (

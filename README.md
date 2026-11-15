@@ -164,11 +164,18 @@ Suppression during processing is a successful ack, not a failed job.
 ## Tracing and runtime lifecycle
 
 `src/instrument.ts` preloads the SDK before application modules initialize
-pino or ioredis. With `OTEL_ENABLED=true`, logs and traces ship over
-OTLP/HTTP. Resources include `service.name`,
+pino or ioredis. With `OTEL_ENABLED=true`, logs, metrics, and traces ship
+over OTLP/HTTP. Resources include `service.name`,
 `deployment.environment.name` from `NODE_ENV`, and `oo.stream=apps`.
 Detectors run host, process, then env, so `OTEL_RESOURCE_ATTRIBUTES`
 overrides detected values such as `host.name`.
+
+Mail metrics are `mail.enqueue.accepted`, `mail.send.attempts`,
+`mail.send.suppressed`, `mail.send.duration.ms`, `mail.queue.delay.ms`, and
+`mail.queue.depth`. Send labels are bounded to lane, result, stage, and
+allowlisted app/message-kind dimensions parsed from the correlation tag.
+Correlation IDs and recipients never become metric labels. Queue depth is an
+aggregate gauge by queue state.
 
 Inbound W3C baggage from `/send` (and from each job's `_trace` carrier at
 the worker) is reduced to the validated e2e entries `e2e.suite` (a lowercase

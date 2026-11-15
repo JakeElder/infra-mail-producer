@@ -139,6 +139,10 @@ describe("app", () => {
     const res = await send({ ...valid, tag: "2pm-web:verification:abc" });
     expect(res.status).toBe(200);
     expect(sent[0].tag).toBe("2pm-web:verification:abc");
+    expect(events.at(-1)).toMatchObject({
+      name: "mail.enqueue.accepted",
+      payload: { app: "2pm-web", messageKind: "verification" },
+    });
   });
 
   test("threads the caller's trace context into the job payload", async () => {

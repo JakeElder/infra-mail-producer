@@ -100,7 +100,13 @@ describe("worker", () => {
     });
     expect(events.at(-1)).toMatchObject({
       name: "mail.send.sent",
-      payload: { jobId: "job-1", lane: "mailpace", attempt: 1 },
+      payload: {
+        jobId: "job-1",
+        lane: "mailpace",
+        attempt: 1,
+        app: "2pm-web",
+        messageKind: "verification",
+      },
     });
     expect(JSON.stringify(events)).not.toContain("a@b.io");
   });
@@ -143,12 +149,15 @@ describe("worker", () => {
     });
   });
 
-  test("uses an HTTP send span", async () => {
-    await processJob(job());
+  test("uses an HTTP send span with bounded routing dimensions", async () => {
+    await processJob(job({ tag: "2pm-web:verification:abc" }));
     await provider.forceFlush();
-    expect(memory.getFinishedSpans().some((s) => s.name === "http.send")).toBe(
-      true,
-    );
+    const span = memory.getFinishedSpans().find((s) => s.name === "http.send");
+    expect(span?.attributes).toMatchObject({
+      "mail.lane": "mailpace",
+      "mail.app": "2pm-web",
+      "mail.message.kind": "verification",
+    });
   });
 
   test("a suppressed address between enqueue and process does not send", async () => {
