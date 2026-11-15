@@ -10,7 +10,6 @@ import {
   errorClass,
   httpError,
   jobError,
-  smtpError,
 } from "./lib/errors";
 import type { valkeyConnection } from "./lib/queue";
 import { sendLaneMail } from "./lib/lanes";
@@ -75,9 +74,8 @@ export function makeWorker({ connection, store, log }: WorkerDeps) {
                 });
                 return;
               }
-              const http = lane !== "king" && config.DELIVERY_METHOD === "http";
               await tracer.startActiveSpan(
-                http ? "http.send" : "smtp.send",
+                "http.send",
                 { kind: SpanKind.CLIENT },
                 async (inner) => {
                   try {
@@ -96,7 +94,7 @@ export function makeWorker({ connection, store, log }: WorkerDeps) {
                       queueDelayMs,
                     });
                   } catch (err) {
-                    const failure = http ? httpError(err) : smtpError(err);
+                    const failure = httpError(err);
                     recordFailure(inner, failure);
                     throw failure;
                   } finally {

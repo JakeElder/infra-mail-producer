@@ -38,7 +38,6 @@ mock.module("bullmq", () => ({
 }));
 const settings = {
   LOG_LEVEL: "info",
-  DELIVERY_METHOD: "smtp",
   WORKER_CONCURRENCY: 5,
 };
 mock.module("../src/lib/config", () => ({ config: settings }));
@@ -48,7 +47,6 @@ mock.module("../src/lib/lanes", () => ({
     if (throws) return Promise.reject(throws);
     return Promise.resolve({ messageId: "<t@2pm.io>" });
   },
-  closeLanes: () => {},
 }));
 
 const { makeWorker, enqueueToProcessDelayMs } = await import("../src/worker");
@@ -91,7 +89,6 @@ beforeEach(() => {
   throws = null;
   events.length = 0;
   memory.reset();
-  settings.DELIVERY_METHOD = "smtp";
 });
 
 describe("worker", () => {
@@ -146,8 +143,7 @@ describe("worker", () => {
     });
   });
 
-  test("uses an HTTP send span when configured", async () => {
-    settings.DELIVERY_METHOD = "http";
+  test("uses an HTTP send span", async () => {
     await processJob(job());
     await provider.forceFlush();
     expect(memory.getFinishedSpans().some((s) => s.name === "http.send")).toBe(
@@ -165,20 +161,18 @@ describe("worker", () => {
     expect(JSON.stringify(events)).not.toContain("bounced@x.io");
   });
 
-  test("SMTP failures sanitize events, mark both spans, and rethrow", async () => {
+  test("HTTP failures sanitize events, mark both spans, and rethrow", async () => {
     throws = Object.assign(new Error("recipient a@b.io rejected"), {
       code: "EENVELOPE",
       responseCode: 550,
     });
     await expect(processJob(job({ lane: "king" }))).rejects.toThrow(
-      ErrorCode.SMTP_SEND_FAILED,
+      ErrorCode.HTTP_SEND_FAILED,
     );
     expect(events.at(-1)).toMatchObject({
       name: "mail.job.failed",
       payload: {
-        code: ErrorCode.SMTP_SEND_FAILED,
-        smtpCode: "EENVELOPE",
-        responseCode: 550,
+        code: ErrorCode.HTTP_SEND_FAILED,
         attempt: 1,
         maxAttempts: 3,
         willRetry: true,
@@ -188,7 +182,7 @@ describe("worker", () => {
     expect(JSON.stringify(events)).not.toContain("rejected");
     await provider.forceFlush();
     const spans = memory.getFinishedSpans();
-    expect(spans.find((s) => s.name === "smtp.send")?.status.code).toBe(2);
+    expect(spans.find((s) => s.name === "http.send")?.status.code).toBe(2);
     expect(spans.find((s) => s.name === "send.process")?.status.code).toBe(2);
     const telemetry = spans.map((span) => ({
       name: span.name,

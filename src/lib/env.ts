@@ -28,9 +28,6 @@ const workerConcurrency = makeValidator<number>((input) => {
 export const SPEC = {
   VALKEY_URL: { validator: str(), mask: maskDsn },
   BEARER_AUTH_TOKEN: { validator: str(), mask: maskToken },
-  DELIVERY_METHOD: {
-    validator: str({ default: "smtp", choices: ["smtp", "http"] }),
-  },
   RUNTIME_CONFIG_BACKEND: {
     validator: str({ default: "file", choices: ["file", "valkey"] }),
   },
@@ -44,17 +41,13 @@ export const SPEC = {
   RUNTIME_CONFIG_NAMESPACE: {
     validator: str({ default: "infra-mail-producer" }),
   },
-  MAILPACE_USERNAME: { validator: str(), mask: maskToken },
-  MAILPACE_PASSWORD: { validator: str(), mask: maskToken },
   MAILPACE_API_TOKEN: { validator: str({ default: "" }), mask: maskToken },
   MAILPACE_API_URL: {
     validator: str({ default: "https://app.mailpace.com/api/v1/send" }),
   },
-  KING_SMTP_USERNAME: { validator: str(), mask: maskToken },
-  KING_SMTP_PASSWORD: { validator: str(), mask: maskToken },
-  MAILEROO_SMTP_USERNAME: { validator: str(), mask: maskToken },
-  MAILEROO_SMTP_PASSWORD: { validator: str(), mask: maskToken },
+  KING_SMTP_API_KEY: { validator: str({ default: "" }), mask: maskToken },
   MAILEROO_API_KEY: { validator: str({ default: "" }), mask: maskToken },
+  RESEND_API_KEY: { validator: str({ default: "" }), mask: maskToken },
   OTEL_ENABLED: { validator: bool({ default: false }) },
   OTEL_SERVICE_NAME: { validator: str({ default: "infra-mail-producer" }) },
   OTEL_EXPORTER_OTLP_ENDPOINT: { validator: str() },
@@ -73,9 +66,10 @@ export const VALIDATORS = Object.fromEntries(
 ) as { [K in keyof typeof SPEC]: (typeof SPEC)[K]["validator"] };
 
 type DeliveryEnv = {
-  DELIVERY_METHOD?: string;
   MAILPACE_API_TOKEN?: string;
+  KING_SMTP_API_KEY?: string;
   MAILEROO_API_KEY?: string;
+  RESEND_API_KEY?: string;
   RUNTIME_CONFIG_BACKEND?: string;
   RUNTIME_CONFIG_VALKEY_DSN?: string;
 };
@@ -90,10 +84,11 @@ export const deliveryConfigErrors = (env: DeliveryEnv): string[] => {
       "RUNTIME_CONFIG_VALKEY_DSN: required when RUNTIME_CONFIG_BACKEND=valkey",
     );
   }
-  if (env.DELIVERY_METHOD !== "http") return errors;
   for (const [key, httpLane] of [
     ["MAILPACE_API_TOKEN", "mailpace"],
+    ["KING_SMTP_API_KEY", "king"],
     ["MAILEROO_API_KEY", "maileroo"],
+    ["RESEND_API_KEY", "resend"],
   ] as const) {
     if (!env[key]) {
       errors.push(`${key}: required for the ${httpLane} HTTP lane`);

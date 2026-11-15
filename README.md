@@ -21,7 +21,7 @@ bun run check-env
 
 `check-env --strict` exits nonzero on invalid env; setting `CI` enables the
 same gate when the command is invoked. The boot log carries the same masked
-report. DSN passwords are replaced with `****`; tokens and SMTP credentials
+report. DSN passwords are replaced with `****`; tokens and provider credentials
 show only `[set, N chars]`.
 
 Required env:
@@ -29,18 +29,14 @@ Required env:
 - `VALKEY_URL` (the value keeps the `redis://` scheme; the producer stays on
   ioredis so the OTel instrumentation keeps working)
 - `BEARER_AUTH_TOKEN`
-- `MAILPACE_USERNAME`
-- `MAILPACE_PASSWORD`
-- `KING_SMTP_USERNAME`
-- `KING_SMTP_PASSWORD`
-- `MAILEROO_SMTP_USERNAME`
-- `MAILEROO_SMTP_PASSWORD`
 - `OTEL_EXPORTER_OTLP_ENDPOINT`
 
-HTTP delivery requires both runtime-selectable provider credentials:
+HTTP delivery requires every lane credential:
 
-- `MAILPACE_API_TOKEN` when `DELIVERY_METHOD=http`
-- `MAILEROO_API_KEY` when `DELIVERY_METHOD=http`
+- `MAILPACE_API_TOKEN`
+- `KING_SMTP_API_KEY`
+- `MAILEROO_API_KEY`
+- `RESEND_API_KEY`
 
 Defaults:
 
@@ -49,7 +45,6 @@ Defaults:
 | `PORT`                      | `8080`                                 |
 | `WORKER_CONCURRENCY`        | `5`                                    |
 | `LOG_LEVEL`                 | `info`                                 |
-| `DELIVERY_METHOD`           | `smtp`                                 |
 | `MAILPACE_API_URL`          | `https://app.mailpace.com/api/v1/send` |
 | `RUNTIME_CONFIG_BACKEND`    | `file`                                 |
 | `RUNTIME_CONFIG_FILE`       | `./tmp/runtime-config.json`            |
@@ -61,7 +56,7 @@ Defaults:
 | `OTEL_RESOURCE_ATTRIBUTES`  | empty                                  |
 
 `src/lib/env.ts` owns validators and maskers; `src/lib/config.ts` validates
-before Valkey, SMTP, or HTTP resources open. Invalid env prints the masked
+before Valkey or HTTP resources open. Invalid env prints the masked
 report and exits nonzero.
 
 ## HTTP and queue contract
@@ -87,20 +82,21 @@ queue-store traces.
 
 The runtime client hydrates before intake starts and subscribes for changes.
 The built-in fallback is `mailpace` when the runtime key is absent. Runtime
-values accept all lanes with SMTP and only MailPace/Maileroo with HTTP. Valkey uses
+values accept MailPace, King, Maileroo, and Resend over HTTP. Valkey uses
 `runtime-config:infra-mail-producer:mail-lane`, with JSON string values and the
 namespace's `changes` channel for invalidation. Selection occurs at enqueue;
 a runtime switch does not retag jobs already in the queue.
 
-Each lane retains a pooled SMTP transport with up to 5 connections and 100
-messages per connection. MailPace and Maileroo can instead use their HTTP APIs
-with `DELIVERY_METHOD=http`; King is SMTP-only. `MAILPACE_API_URL` is the full
+Every lane sends through its HTTP API. King uses
+`https://kingmailer.org/api/v1/send/message` with `X-Server-API-Key` and its
+native tag. Resend carries the correlation tag as base64url to satisfy its tag
+alphabet and uses the job ID as its idempotency key. `MAILPACE_API_URL` is the
+full
 MailPace send endpoint and defaults to the real provider URL. Set it to the
 esp-double endpoint only in the staging double profile, keeping the `mailpace`
 lane and request contract unchanged. Cluster workloads reach the double through
 the VM bridge IP rather than Tailscale MagicDNS. Startup emits
-`smtp.pool.configured` per lane, and each attempt uses `smtp.send` or
-`http.send` according to the selected method.
+Each attempt uses an `http.send` span.
 
 ## Logging and PII
 
@@ -121,7 +117,7 @@ HTTP acceptance -> jobId -> worker attempt -> messageId -> ESP webhook
 ```
 
 Recipient addresses, recipient hashes, raw tags, subjects, HTML, job data,
-SMTP envelopes, authorization headers, DSNs, and raw provider errors never
+Provider envelopes, authorization headers, DSNs, and raw provider errors never
 enter logs or traces. Recipient lookup stays in access-controlled Valkey or
 the consumer's database. Failure payloads retain only coded errors, error
 classes, numeric provider codes, and explicitly allowlisted job facts.
@@ -138,7 +134,7 @@ HTTP and worker boundaries differ deliberately:
 - Intake records a sanitized exception, sets span `ERROR`, emits one event,
   and returns the registered safe response.
 - The worker records sanitized exceptions on both `send.process` and the
-  selected `smtp.send` or `http.send` span, emits one event per failed attempt
+  `http.send` span, emits one event per failed attempt
   with retry facts, then rethrows so BullMQ retries normally.
 - `worker.on("failed")` does not log the same failure again. Background
   worker and Valkey `error` events have separate recovery events.
@@ -168,9 +164,8 @@ Shutdown handles `SIGTERM` and `SIGINT` once, in dependency order:
 1. Stop HTTP intake.
 2. Close the queue against new work.
 3. Drain the worker.
-4. Close lane transports.
-5. Close Valkey.
-6. Flush OTel last.
+4. Close runtime config and Valkey.
+5. Flush OTel last.
 
 A bounded timeout prevents a stalled dependency from holding termination
 indefinitely. Uncaught exceptions and unhandled rejections emit one fatal
@@ -178,7 +173,7 @@ event, flush telemetry, and exit nonzero.
 
 ## Tests
 
-Tests are env-independent and require no Valkey or SMTP service. Queue,
+Tests are env-independent and require no Valkey or ESP service. Queue,
 store, transport, and logger dependencies are injected as narrow structural
 interfaces. `tests/tracing.ts` is the only global otel provider registration
 site for the Bun test process. Real logger and process-fatal behavior runs
@@ -198,11 +193,10 @@ The runtime image runs from source with the preload because a compiled binary
 would bypass instrumentation.
 
 Only secret-bearing values live in `mail-queue-env` and `mail-producer-env`.
-Plain config, including `DELIVERY_METHOD`, the runtime backend and namespace,
-and the OTLP endpoint, lives in chart values. Each secret key is
-injected by its own `secretKeyRef`; HTTP API credentials are optional in the
-chart so SMTP-only deployments need not create them. The stage chart selects
-the Valkey runtime backend and injects its DSN from `mail-producer-env`.
+Plain config, including the runtime backend and namespace and the OTLP
+endpoint, lives in chart values. Each secret key is injected by its own
+`secretKeyRef`. The stage chart selects the Valkey runtime backend and injects
+its DSN from `mail-producer-env`.
 
 The Bull Board dashboard is co-located on the mail VM at
 `10.10.0.150:3000`, read-only, basic auth, VPN-only.

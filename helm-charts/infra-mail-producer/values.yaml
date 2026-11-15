@@ -14,29 +14,17 @@ secretEnv:
     secret: mail-producer-env
   - name: RUNTIME_CONFIG_VALKEY_DSN
     secret: mail-producer-env
-  - name: MAILPACE_USERNAME
-    secret: mail-producer-env
-  - name: MAILPACE_PASSWORD
-    secret: mail-producer-env
   - name: MAILPACE_API_TOKEN
     secret: mail-producer-env
-    optional: true
-  - name: KING_SMTP_USERNAME
-    secret: mail-producer-env
-  - name: KING_SMTP_PASSWORD
-    secret: mail-producer-env
-  - name: MAILEROO_SMTP_USERNAME
-    secret: mail-producer-env
-  - name: MAILEROO_SMTP_PASSWORD
+  - name: KING_SMTP_API_KEY
     secret: mail-producer-env
   - name: MAILEROO_API_KEY
     secret: mail-producer-env
-    optional: true
+  - name: RESEND_API_KEY
+    secret: mail-producer-env
 
 # non-secret config; only secret-bearing values go in the *-env secrets
 env:
-  - name: DELIVERY_METHOD
-    value: "http"
   - name: WORKER_CONCURRENCY
     value: "50"
   # Real MailPace endpoint; restore when disabling the double:

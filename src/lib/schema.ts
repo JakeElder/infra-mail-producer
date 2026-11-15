@@ -4,10 +4,7 @@ export const laneSchema = Type.Union([
   Type.Literal("mailpace"),
   Type.Literal("king"),
   Type.Literal("maileroo"),
-]);
-export const httpLaneSchema = Type.Union([
-  Type.Literal("mailpace"),
-  Type.Literal("maileroo"),
+  Type.Literal("resend"),
 ]);
 export type LaneName = Static<typeof laneSchema>;
 export const laneNames = laneSchema.anyOf.map((l) => l.const);

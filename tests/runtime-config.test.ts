@@ -31,11 +31,10 @@ describe("lane runtime config", () => {
     const directory = await mkdtemp(join(tmpdir(), "mail-producer-runtime-"));
     temporaryDirectories.push(directory);
     const path = join(directory, "runtime.json");
-    await writeFile(path, JSON.stringify({ "mail-lane": "maileroo" }));
+    await writeFile(path, JSON.stringify({ "mail-lane": "resend" }));
 
     const runtime = createLaneRuntimeConfig(
       {
-        DELIVERY_METHOD: "http",
         RUNTIME_CONFIG_BACKEND: "file",
         RUNTIME_CONFIG_FILE: path,
       } as Config,
@@ -44,16 +43,16 @@ describe("lane runtime config", () => {
 
     try {
       await runtime.start();
-      expect(runtime.get("mail-lane")).toBe("maileroo");
+      expect(runtime.get("mail-lane")).toBe("resend");
 
       const changed = new Promise<void>((resolve, reject) => {
         watchRuntimeConfigChanges(runtime, (change) => {
           try {
             expect(change).toMatchObject({
-              previousValue: { "mail-lane": "maileroo" },
+              previousValue: { "mail-lane": "resend" },
               value: { "mail-lane": "mailpace" },
             });
-            expect(change.diff).toContain('-  "mail-lane": "maileroo"');
+            expect(change.diff).toContain('-  "mail-lane": "resend"');
             expect(change.diff).toContain('+  "mail-lane": "mailpace"');
             resolve();
           } catch (error) {

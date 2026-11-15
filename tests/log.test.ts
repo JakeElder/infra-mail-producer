@@ -3,12 +3,10 @@ import { expect, test } from "bun:test";
 const ENV = {
   VALKEY_URL: "redis://:secret@localhost:6379",
   BEARER_AUTH_TOKEN: "test",
-  MAILPACE_USERNAME: "test",
-  MAILPACE_PASSWORD: "test",
-  KING_SMTP_USERNAME: "test",
-  KING_SMTP_PASSWORD: "test",
-  MAILEROO_SMTP_USERNAME: "test",
-  MAILEROO_SMTP_PASSWORD: "test",
+  MAILPACE_API_TOKEN: "test",
+  KING_SMTP_API_KEY: "test",
+  MAILEROO_API_KEY: "test",
+  RESEND_API_KEY: "test",
   OTEL_EXPORTER_OTLP_ENDPOINT: "http://collector",
 };
 
@@ -16,8 +14,7 @@ test("Logger.event emits registered events through the real pino logger", () => 
   const script = `
     const { Logger } = await import("./src/lib/log.ts");
     Logger.event("mail.send.sent", { jobId: "job-1", lane: "mailpace", messageId: "m1", attempt: 1 });
-    Logger.event("mail.job.failed", { err: "SMTP_SEND_FAILED", code: "SMTP_SEND_FAILED", jobId: "job-1", lane: "mailpace" });
-    Logger.event("smtp.pool.configured", { lane: "mailpace", maxConnections: 5, maxMessages: 100 });
+    Logger.event("mail.job.failed", { err: "HTTP_SEND_FAILED", code: "HTTP_SEND_FAILED", jobId: "job-1", lane: "mailpace" });
     Logger.event("runtime.config.initialized", { values: { "mail-lane": "mailpace" } });
     Logger.event("runtime.config.changed", { diff: "-mailpace\\n+maileroo" });
   `;
@@ -34,8 +31,6 @@ test("Logger.event emits registered events through the real pino logger", () => 
   expect(stdout).toContain("mail job failed");
   expect(stdout).toContain("mail.send.sent");
   expect(stdout).toContain("mail.job.failed");
-  expect(stdout).toContain("smtp.pool.configured");
-  expect(stdout).toContain("smtp pool configured");
   expect(stdout).toContain("runtime config initialized");
   expect(stdout).toContain("mail-lane");
   expect(stdout).toContain("runtime config changed");

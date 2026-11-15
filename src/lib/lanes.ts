@@ -1,7 +1,5 @@
-import nodemailer, { type Transporter } from "nodemailer";
 import { config } from "./config";
-import { AppError, ErrorCode, httpError, smtpError } from "./errors";
-import { Logger } from "./log";
+import { AppError, ErrorCode, httpError } from "./errors";
 import type { LaneName } from "./schema";
 
 export type LaneMessage = {
@@ -13,8 +11,7 @@ export type LaneMessage = {
 };
 
 type Lane = {
-  transport: Transporter;
-  sendHttp?: (message: LaneMessage) => Promise<{ messageId: string }>;
+  sendHttp: (message: LaneMessage) => Promise<{ messageId: string }>;
 };
 
 const FROM = "2pm <auto@2pm.io>";
@@ -44,45 +41,22 @@ const post = async (
   return response.json();
 };
 
-const pooled = (
-  lane: LaneName,
-  host: string,
-  auth: { user: string; pass: string },
-) => {
-  const maxConnections = 5;
-  const maxMessages = 100;
-  const transport = nodemailer.createTransport({
-    host,
-    port: 587,
-    pool: true,
-    maxConnections,
-    maxMessages,
-    auth,
-  });
-  Logger.event("smtp.pool.configured", {
-    lane,
-    maxConnections,
-    maxMessages,
-  });
-  return transport;
-};
-
-const correlationHeader = (
-  lane: LaneName,
+const resendTags = (
   tag?: string,
-): { headers?: Record<string, string> } => {
-  if (!tag) return {};
-  if (lane === "mailpace") return { headers: { "X-MailPace-Tags": tag } };
-  if (lane === "maileroo") return { headers: { "X-Tag-correlation": tag } };
-  return {};
-};
+): { tags?: { name: string; value: string }[] } =>
+  tag
+    ? {
+        tags: [
+          {
+            name: "correlation",
+            value: Buffer.from(tag).toString("base64url"),
+          },
+        ],
+      }
+    : {};
 
 export const lanes: Record<LaneName, Lane> = {
   mailpace: {
-    transport: pooled("mailpace", "smtp.mailpace.com", {
-      user: config.MAILPACE_USERNAME,
-      pass: config.MAILPACE_PASSWORD,
-    }),
     sendHttp: async (message) => {
       const result = (await post(
         config.MAILPACE_API_URL,
@@ -110,16 +84,31 @@ export const lanes: Record<LaneName, Lane> = {
     },
   },
   king: {
-    transport: pooled("king", "kingmailer.org", {
-      user: config.KING_SMTP_USERNAME,
-      pass: config.KING_SMTP_PASSWORD,
-    }),
+    sendHttp: async (message) => {
+      const result = (await post(
+        "https://kingmailer.org/api/v1/send/message",
+        { "X-Server-API-Key": config.KING_SMTP_API_KEY },
+        {
+          from: FROM,
+          reply_to: REPLY_TO,
+          to: [message.to],
+          subject: message.subject,
+          html_body: message.html,
+          ...(message.tag ? { tag: message.tag } : {}),
+        },
+      )) as { status?: unknown; data?: { id?: unknown } };
+      if (
+        result.status !== "success" ||
+        typeof result.data?.id !== "number" ||
+        !Number.isInteger(result.data.id) ||
+        result.data.id <= 0
+      ) {
+        throw new Error("invalid provider response");
+      }
+      return { messageId: String(result.data.id) };
+    },
   },
   maileroo: {
-    transport: pooled("maileroo", "smtp.maileroo.com", {
-      user: config.MAILEROO_SMTP_USERNAME,
-      pass: config.MAILEROO_SMTP_PASSWORD,
-    }),
     sendHttp: async (message) => {
       const result = (await post(
         "https://smtp.maileroo.com/api/v2/emails",
@@ -140,6 +129,29 @@ export const lanes: Record<LaneName, Lane> = {
       return { messageId: referenceId };
     },
   },
+  resend: {
+    sendHttp: async (message) => {
+      const result = (await post(
+        "https://api.resend.com/emails",
+        {
+          authorization: `Bearer ${config.RESEND_API_KEY}`,
+          "Idempotency-Key": message.jobId,
+        },
+        {
+          from: FROM,
+          reply_to: REPLY_TO,
+          to: [message.to],
+          subject: message.subject,
+          html: message.html,
+          ...resendTags(message.tag),
+        },
+      )) as { id?: unknown };
+      if (typeof result.id !== "string" || result.id.trim() === "") {
+        throw new Error("invalid provider response");
+      }
+      return { messageId: result.id };
+    },
+  },
 };
 
 /** Translate provider failures without retaining envelopes or response text. */
@@ -147,23 +159,9 @@ export const sendLaneMail = async (
   lane: LaneName,
   message: LaneMessage,
 ): Promise<{ messageId: string }> => {
-  const http = lane !== "king" && config.DELIVERY_METHOD === "http";
   try {
-    if (http) return await lanes[lane].sendHttp!(message);
-    const info = await lanes[lane].transport.sendMail({
-      from: FROM,
-      replyTo: REPLY_TO,
-      to: message.to,
-      subject: message.subject,
-      html: message.html,
-      ...correlationHeader(lane, message.tag),
-    });
-    return { messageId: String(info.messageId) };
+    return await lanes[lane].sendHttp(message);
   } catch (err) {
-    throw http ? httpError(err) : smtpError(err);
+    throw httpError(err);
   }
-};
-
-export const closeLanes = (): void => {
-  for (const lane of Object.values(lanes)) lane.transport.close();
 };

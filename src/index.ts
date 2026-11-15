@@ -1,7 +1,6 @@
 import { createRequire } from "node:module";
 import { config } from "./lib/config";
 import { errorClass } from "./lib/errors";
-import { closeLanes } from "./lib/lanes";
 import { Logger } from "./lib/log";
 import { valkeyConnection, makeQueue } from "./lib/queue";
 import {
@@ -84,7 +83,6 @@ const shutdown = async (): Promise<void> => {
   await stage("http", () => server.stop());
   await stage("queue", () => queue.close());
   await stage("worker", () => worker.close());
-  await stage("lanes", async () => closeLanes());
   await stage("runtime-config", () => runtimeConfig.close());
   await stage("valkey", async () => {
     await store.quit();

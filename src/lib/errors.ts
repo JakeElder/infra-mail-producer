@@ -4,7 +4,6 @@ export const ErrorCode = {
   QUEUE_ADD_FAILED: "QUEUE_ADD_FAILED",
   INTAKE_SUPPRESSION_FAILED: "INTAKE_SUPPRESSION_FAILED",
   WORKER_SUPPRESSION_FAILED: "WORKER_SUPPRESSION_FAILED",
-  SMTP_SEND_FAILED: "SMTP_SEND_FAILED",
   HTTP_SEND_FAILED: "HTTP_SEND_FAILED",
   JOB_PROCESS_FAILED: "JOB_PROCESS_FAILED",
   SHUTDOWN_FAILED: "SHUTDOWN_FAILED",
@@ -34,14 +33,6 @@ export const ERRORS = {
   [ErrorCode.WORKER_SUPPRESSION_FAILED]: {
     event: "mail.job.failed",
     context: {} as { cause: string },
-  },
-  [ErrorCode.SMTP_SEND_FAILED]: {
-    event: "mail.job.failed",
-    context: {} as {
-      cause: string;
-      smtpCode?: string;
-      responseCode?: number;
-    },
   },
   [ErrorCode.HTTP_SEND_FAILED]: {
     event: "mail.job.failed",
@@ -95,27 +86,3 @@ export const httpError = (err: unknown): AppError =>
   err instanceof AppError
     ? err
     : new AppError(ErrorCode.HTTP_SEND_FAILED, { cause: errorClass(err) });
-
-export const smtpError = (err: unknown): AppError => {
-  if (err instanceof AppError) return err;
-  const candidate = (err ?? {}) as {
-    code?: unknown;
-    responseCode?: unknown;
-  };
-  const smtpCode =
-    typeof candidate.code === "number" ||
-    (typeof candidate.code === "string" &&
-      /^[A-Z][A-Z0-9_]{0,63}$/.test(candidate.code))
-      ? String(candidate.code)
-      : undefined;
-  return new AppError(ErrorCode.SMTP_SEND_FAILED, {
-    cause: errorClass(err),
-    ...(smtpCode ? { smtpCode } : {}),
-    ...(typeof candidate.responseCode === "number" &&
-    Number.isInteger(candidate.responseCode) &&
-    candidate.responseCode >= 100 &&
-    candidate.responseCode <= 599
-      ? { responseCode: candidate.responseCode }
-      : {}),
-  });
-};

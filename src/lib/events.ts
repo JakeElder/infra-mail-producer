@@ -16,7 +16,6 @@ export type FailurePayload = {
   attempt?: number;
   maxAttempts?: number;
   willRetry?: boolean;
-  smtpCode?: string;
   responseCode?: number;
   stage?: string;
 };
@@ -62,15 +61,6 @@ export const EVENTS = {
       messageId: string;
       attempt: number;
       queueDelayMs?: number;
-    },
-  },
-  "smtp.pool.configured": {
-    level: "info",
-    message: "smtp pool configured",
-    payload: {} as {
-      lane: LaneName;
-      maxConnections: number;
-      maxMessages: number;
     },
   },
   "mail.job.failed": {
