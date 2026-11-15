@@ -175,7 +175,8 @@ Mail metrics are `mail.enqueue.accepted`, `mail.send.attempts`,
 `mail.queue.depth`. Send labels are bounded to lane, result, stage, and
 allowlisted app/message-kind dimensions parsed from the correlation tag.
 Correlation IDs and recipients never become metric labels. Queue depth is an
-aggregate gauge by queue state.
+aggregate gauge by queue state. Counters and histograms use cumulative
+temporality for PromQL rates and quantiles.
 
 Inbound W3C baggage from `/send` (and from each job's `_trace` carrier at
 the worker) is reduced to the validated e2e entries `e2e.suite` (a lowercase

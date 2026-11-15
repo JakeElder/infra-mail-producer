@@ -13,7 +13,10 @@ import {
   resourceFromAttributes,
 } from "@opentelemetry/resources";
 import { BatchLogRecordProcessor } from "@opentelemetry/sdk-logs";
-import { PeriodicExportingMetricReader } from "@opentelemetry/sdk-metrics";
+import {
+  AggregationTemporality,
+  PeriodicExportingMetricReader,
+} from "@opentelemetry/sdk-metrics";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
 import { wrapFetch } from "./lib/otel";
@@ -41,6 +44,7 @@ if (config.OTEL_ENABLED) {
       new PeriodicExportingMetricReader({
         exporter: new OTLPMetricExporter({
           url: `${config.OTEL_EXPORTER_OTLP_ENDPOINT}/v1/metrics`,
+          temporalityPreference: AggregationTemporality.CUMULATIVE,
         }),
         exportIntervalMillis: 15_000,
       }),
