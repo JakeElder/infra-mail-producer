@@ -28,7 +28,7 @@ jobs:
           docker run --rm -v "$PWD":/src -w /src \
             -e NPM_GITEA_READ_TOKEN="${{ secrets.NPM_GITEA_READ_TOKEN }}" \
             oven/bun:1.4.3 \
-            sh -c "bun install --frozen-lockfile && bun test && bun run typecheck"
+            sh -c "bun install --frozen-lockfile && bun test --isolate && bun run typecheck"
 
       - name: build + push image
         env:
