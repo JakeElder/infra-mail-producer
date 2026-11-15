@@ -3,6 +3,8 @@ kind: Service
 metadata:
   name: {{ .Chart.Name }}-svc
   namespace: {{ .Release.Namespace }}
+  annotations:
+    k8s-gateway.dns/resolve-endpoints: "true"
 spec:
   type: ClusterIP
   selector:
