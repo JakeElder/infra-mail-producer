@@ -4,6 +4,7 @@ import type { WorkerDeps } from "../src/worker";
 import type { EventName } from "../src/lib/events";
 import { ErrorCode } from "../src/lib/errors";
 import { memory, provider } from "./tracing";
+import { traceSampleBucket } from "../src/lib/trace-sampling";
 
 type TestJob = {
   id: string;
@@ -39,6 +40,7 @@ mock.module("bullmq", () => ({
 const settings = {
   LOG_LEVEL: "info",
   WORKER_CONCURRENCY: 5,
+  TELEMETRY_TRACE_DOMAIN_PREFIX: "2pm-trace",
 };
 mock.module("../src/lib/config", () => ({ config: settings }));
 mock.module("../src/lib/lanes", () => ({
@@ -65,12 +67,17 @@ makeWorker({ connection: null as never, store, log });
 
 const job = (
   over: Partial<JobData> &
-    Partial<Pick<TestJob, "timestamp" | "processedOn">> = {},
+    Partial<Pick<TestJob, "timestamp" | "processedOn" | "attemptsMade">> = {},
 ): TestJob => {
-  const { timestamp = 1_000, processedOn = 2_500, ...data } = over;
+  const {
+    timestamp = 1_000,
+    processedOn = 2_500,
+    attemptsMade = 0,
+    ...data
+  } = over;
   return {
     id: "job-1",
-    attemptsMade: 0,
+    attemptsMade,
     opts: { attempts: 3 },
     timestamp,
     processedOn,
@@ -111,9 +118,73 @@ describe("worker", () => {
     expect(JSON.stringify(events)).not.toContain("a@b.io");
   });
 
-  test("omits the tag when absent and tolerates a missing carrier", async () => {
+  test("omits the tag when absent and falls back to the new root trace ID", async () => {
     await processJob(job());
     expect(mails[0].tag).toBeUndefined();
+    await provider.forceFlush();
+    const span = memory
+      .getFinishedSpans()
+      .find((candidate) => candidate.name === "send.process");
+    expect(span?.attributes).toMatchObject({
+      "telemetry.class": "mail",
+      "telemetry.sample.bucket": traceSampleBucket(
+        span?.spanContext().traceId ?? "",
+      ),
+    });
+  });
+
+  test("uses the enqueue correlation bucket for processing and retries", async () => {
+    const tag = "2pm-web:verification:6f1c77a4-32a2-4f0b-bf51-4b8a2e5f9d00";
+    await processJob(job({ tag }));
+    await processJob(job({ tag, attemptsMade: 1 }));
+    await provider.forceFlush();
+    const spans = memory
+      .getFinishedSpans()
+      .filter((candidate) => candidate.name === "send.process");
+    expect(spans).toHaveLength(2);
+    for (const span of spans) {
+      expect(span.attributes).toMatchObject({
+        "telemetry.class": "mail",
+        "telemetry.sample.bucket": 2770,
+      });
+      expect(JSON.stringify(span.attributes)).not.toContain("6f1c77a4");
+    }
+  });
+
+  test("keeps usable propagated context without re-stamping the child", async () => {
+    const traceId = "4bf92f3577b34da6a225529e5d0ee3b0";
+    await processJob(
+      job({
+        tag: "correlation-tag",
+        _trace: {
+          traceparent: `00-${traceId}-00f067aa0ba902b7-01`,
+        },
+      }),
+    );
+    await provider.forceFlush();
+    const span = memory
+      .getFinishedSpans()
+      .find((candidate) => candidate.name === "send.process");
+    expect(span?.spanContext().traceId).toBe(traceId);
+    expect(span?.attributes["telemetry.class"]).toBeUndefined();
+    expect(span?.attributes["telemetry.sample.bucket"]).toBeUndefined();
+  });
+
+  test("ignores an invalid carrier and stamps a new mail root", async () => {
+    await processJob(
+      job({
+        tag: "2pm-web:verification:6f1c77a4-32a2-4f0b-bf51-4b8a2e5f9d00",
+        _trace: { traceparent: "invalid" },
+      }),
+    );
+    await provider.forceFlush();
+    const span = memory
+      .getFinishedSpans()
+      .find((candidate) => candidate.name === "send.process");
+    expect(span?.attributes).toMatchObject({
+      "telemetry.class": "mail",
+      "telemetry.sample.bucket": 2770,
+    });
   });
 
   test("worker concurrency comes from validated config, defaulting to 5", () => {

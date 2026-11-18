@@ -11,25 +11,37 @@ export type CorrelationDimensions = {
 };
 export type MailLabels = CorrelationDimensions & { lane: LaneName };
 
-/** Reduce correlation tags to allowlisted telemetry dimensions, never IDs. */
-export const correlationDimensions = (tag?: string): CorrelationDimensions => {
-  if (!tag) return { app: "unknown", messageKind: "unknown" };
+type CorrelationTag = { origin: string; kind: string; id: string };
+
+const parseCorrelationTag = (tag?: string): CorrelationTag | undefined => {
+  if (!tag) return undefined;
   const first = tag.indexOf(":");
   const last = tag.lastIndexOf(":");
   if (first <= 0 || last <= first + 1 || last === tag.length - 1) {
-    return { app: "unknown", messageKind: "unknown" };
+    return undefined;
   }
   const origin = tag.slice(0, first);
   const kind = tag.slice(first + 1, last);
   const id = tag.slice(last + 1);
-  if (!origin.trim() || !kind.trim() || !id.trim()) {
-    return { app: "unknown", messageKind: "unknown" };
-  }
+  if (!origin.trim() || !kind.trim() || !id.trim()) return undefined;
+  return { origin, kind, id };
+};
+
+export const correlationID = (tag?: string): string | undefined =>
+  parseCorrelationTag(tag)?.id;
+
+/** Reduce correlation tags to allowlisted telemetry dimensions, never IDs. */
+export const correlationDimensions = (tag?: string): CorrelationDimensions => {
+  const parsed = parseCorrelationTag(tag);
   return {
-    app: knownApps.has(origin) ? (origin as MailApp) : "unknown",
-    messageKind: knownMessageKinds.has(kind)
-      ? (kind as MessageKind)
-      : "unknown",
+    app:
+      parsed && knownApps.has(parsed.origin)
+        ? (parsed.origin as MailApp)
+        : "unknown",
+    messageKind:
+      parsed && knownMessageKinds.has(parsed.kind)
+        ? (parsed.kind as MessageKind)
+        : "unknown",
   };
 };
 

@@ -1,4 +1,4 @@
-import { SpanKind } from "@opentelemetry/api";
+import { isSpanContextValid, SpanKind, trace } from "@opentelemetry/api";
 import { Worker } from "bullmq";
 import { config } from "./lib/config";
 import type { Redis } from "ioredis";
@@ -18,6 +18,7 @@ import type { JobData } from "./lib/schema";
 import { withE2EBaggage } from "./lib/e2e-baggage";
 import { context, propagation, tracer } from "./lib/otel";
 import { mailLabels } from "./lib/correlation";
+import { setMailTraceSampling } from "./lib/trace-sampling";
 import {
   recordQueueDelay,
   recordSendAttempt,
@@ -52,6 +53,9 @@ export function makeWorker({ connection, store, log }: WorkerDeps) {
       const carried = withE2EBaggage(
         propagation.extract(context.active(), _trace ?? {}),
       );
+      const propagated = trace.getSpanContext(carried);
+      const hasUsableParent =
+        propagated !== undefined && isSpanContextValid(propagated);
       const queueDelayMs = enqueueToProcessDelayMs(job);
       const labels = mailLabels(lane, tag);
       recordQueueDelay(labels, queueDelayMs);
@@ -61,6 +65,13 @@ export function makeWorker({ connection, store, log }: WorkerDeps) {
           "send.process",
           { kind: SpanKind.CONSUMER },
           async (span) => {
+            if (!hasUsableParent) {
+              setMailTraceSampling(
+                span,
+                tag,
+                config.TELEMETRY_TRACE_DOMAIN_PREFIX,
+              );
+            }
             span.setAttribute("mail.job.id", jobId);
             span.setAttributes({
               "mail.lane": lane,

@@ -1,13 +1,17 @@
 import { describe, expect, beforeEach, mock, test } from "bun:test";
 import { context, propagation, trace } from "@opentelemetry/api";
-import "./tracing";
+import { memory, provider } from "./tracing";
 import { ErrorCode } from "../src/lib/errors";
 import type { EventName } from "../src/lib/events";
 import type { JobData, LaneName } from "../src/lib/schema";
 import type { ServerDeps } from "../src/server";
+import { traceSampleBucket } from "../src/lib/trace-sampling";
 
 mock.module("../src/lib/config", () => ({
-  config: { LOG_LEVEL: "info" },
+  config: {
+    LOG_LEVEL: "info",
+    TELEMETRY_TRACE_DOMAIN_PREFIX: "2pm-trace",
+  },
 }));
 
 const { makeApp } = await import("../src/server");
@@ -43,6 +47,7 @@ const app = makeApp(deps);
 
 beforeEach(() => {
   events.length = 0;
+  memory.reset();
   enqueueError = null;
   currentLane = "mailpace";
 });
@@ -145,6 +150,38 @@ describe("app", () => {
     });
   });
 
+  test("stamps mail sampling attributes from the correlation ID", async () => {
+    const res = await send({
+      ...valid,
+      tag: "2pm-web:verification:6f1c77a4-32a2-4f0b-bf51-4b8a2e5f9d00",
+    });
+    expect(res.status).toBe(200);
+    await provider.forceFlush();
+    const span = memory
+      .getFinishedSpans()
+      .find((candidate) => candidate.name === "send.enqueue");
+    expect(span?.attributes).toMatchObject({
+      "telemetry.class": "mail",
+      "telemetry.sample.bucket": 2770,
+    });
+    expect(JSON.stringify(span?.attributes)).not.toContain("6f1c77a4");
+  });
+
+  test("uses the current trace ID when the correlation tag is unusable", async () => {
+    const res = await send({ ...valid, tag: "   " });
+    expect(res.status).toBe(200);
+    await provider.forceFlush();
+    const span = memory
+      .getFinishedSpans()
+      .find((candidate) => candidate.name === "send.enqueue");
+    expect(span?.attributes).toMatchObject({
+      "telemetry.class": "mail",
+      "telemetry.sample.bucket": traceSampleBucket(
+        span?.spanContext().traceId ?? "",
+      ),
+    });
+  });
+
   test("threads the caller's trace context into the job payload", async () => {
     await trace.getTracer("test").startActiveSpan("caller", async (parent) => {
       const headers: Record<string, string> = {};
@@ -156,6 +193,12 @@ describe("app", () => {
       // carrier rides in the job, not the client body schema
       const tp = sent[0]._trace?.traceparent ?? "";
       expect(tp.startsWith(`00-${parent.spanContext().traceId}-`)).toBe(true);
+      await provider.forceFlush();
+      const enqueue = memory
+        .getFinishedSpans()
+        .find((candidate) => candidate.name === "send.enqueue");
+      expect(enqueue?.attributes["telemetry.class"]).toBeUndefined();
+      expect(enqueue?.attributes["telemetry.sample.bucket"]).toBeUndefined();
     });
   });
 

@@ -39,6 +39,12 @@ env:
     value: "true"
   - name: OTEL_EXPORTER_OTLP_ENDPOINT
     value: "http://10.10.0.141:4318"
+  - name: TELEMETRY_TRACE_DOMAIN_PREFIX
+    value: "2pm-web-trace"
+
+otel:
+  resourceAttributes:
+    deployment.environment: stage
 
 valkey:
   image: valkey/valkey:9.1.3-alpine

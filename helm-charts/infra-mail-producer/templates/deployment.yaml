@@ -1,4 +1,8 @@
 {{- $tag := required "image.tag is required" .Values.image.tag -}}
+{{- $otelResourceAttributes := list -}}
+{{- range $key, $value := .Values.otel.resourceAttributes -}}
+{{- $otelResourceAttributes = append $otelResourceAttributes (printf "%s=%v" $key $value) -}}
+{{- end -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -31,6 +35,8 @@ spec:
           image: "{{ .Values.image.repository }}:{{ $tag }}"
           env:
             {{- with .Values.env }}{{ toYaml . | nindent 12 }}{{- end }}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: {{ join "," $otelResourceAttributes | quote }}
             {{- range .Values.secretEnv }}
             - name: {{ .name }}
               valueFrom:

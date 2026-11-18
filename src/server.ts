@@ -1,4 +1,4 @@
-import { SpanKind } from "@opentelemetry/api";
+import { isSpanContextValid, SpanKind, trace } from "@opentelemetry/api";
 import { Hono } from "hono";
 import pTimeout from "p-timeout";
 import { bearerAuth } from "hono/bearer-auth";
@@ -13,6 +13,8 @@ import { withE2EBaggage } from "./lib/e2e-baggage";
 import { context, propagation, tracer } from "./lib/otel";
 import { mailLabels, type MailLabels } from "./lib/correlation";
 import { recordEnqueueAccepted, recordSuppressed } from "./lib/metrics";
+import { config } from "./lib/config";
+import { setMailTraceSampling } from "./lib/trace-sampling";
 
 export type ServerDeps = {
   queue: {
@@ -53,11 +55,21 @@ export function makeApp({ queue, store, token, getLane, log }: ServerDeps) {
           Object.fromEntries(c.req.raw.headers.entries()),
         ),
       );
+      const propagated = trace.getSpanContext(inbound);
+      const hasUsableParent =
+        propagated !== undefined && isSpanContextValid(propagated);
       return context.with(inbound, () =>
         tracer.startActiveSpan(
           "send.enqueue",
           { kind: SpanKind.SERVER },
           async (span) => {
+            if (!hasUsableParent) {
+              setMailTraceSampling(
+                span,
+                body.tag,
+                config.TELEMETRY_TRACE_DOMAIN_PREFIX,
+              );
+            }
             let operation: "suppression.check" | "queue.add" =
               "suppression.check";
             let labels: MailLabels | undefined;

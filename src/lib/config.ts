@@ -10,7 +10,9 @@ const build = () => cleanEnv(process.env, VALIDATORS);
 const validate = (): ReturnType<typeof build> => {
   try {
     const settings = build();
-    const errors = deliveryConfigErrors(settings);
+    const errors = deliveryConfigErrors(settings, {
+      TELEMETRY_TRACE_DOMAIN_PREFIX: process.env.TELEMETRY_TRACE_DOMAIN_PREFIX,
+    });
     if (errors.length > 0) throw new Error(errors.join("; "));
     return settings;
   } catch {

@@ -39,6 +39,20 @@ describe("env report", () => {
     expect(rows.RUNTIME_CONFIG_BACKEND.display).toBe("file");
     expect(rows.RUNTIME_CONFIG_NAMESPACE.display).toBe("infra-mail-producer");
     expect(rows.OTEL_RESOURCE_ATTRIBUTES.display).toBe("");
+    expect(rows.TELEMETRY_TRACE_DOMAIN_PREFIX).toEqual({
+      key: "TELEMETRY_TRACE_DOMAIN_PREFIX",
+      display: "2pm-trace",
+      source: "default",
+    });
+  });
+
+  test("rejects a blank trace domain prefix", () => {
+    const report = buildEnvReport({
+      ...VALID,
+      TELEMETRY_TRACE_DOMAIN_PREFIX: " \t",
+    });
+    expect(report.ok).toBe(false);
+    expect(report.errors.join("; ")).toContain("TELEMETRY_TRACE_DOMAIN_PREFIX");
   });
 
   test("rejects worker concurrency outside the integer 1-100 range", () => {

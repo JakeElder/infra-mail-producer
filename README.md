@@ -40,20 +40,21 @@ HTTP delivery requires every lane credential:
 
 Defaults:
 
-| Key                         | Default                                |
-| --------------------------- | -------------------------------------- |
-| `PORT`                      | `8080`                                 |
-| `WORKER_CONCURRENCY`        | `5`                                    |
-| `LOG_LEVEL`                 | `info`                                 |
-| `MAILPACE_API_URL`          | `https://app.mailpace.com/api/v1/send` |
-| `RUNTIME_CONFIG_BACKEND`    | `file`                                 |
-| `RUNTIME_CONFIG_FILE`       | `./tmp/runtime-config.json`            |
-| `RUNTIME_CONFIG_VALKEY_DSN` | empty                                  |
-| `RUNTIME_CONFIG_NAMESPACE`  | `infra-mail-producer`                  |
-| `OTEL_ENABLED`              | `false`                                |
-| `OTEL_SERVICE_NAME`         | `infra-mail-producer`                  |
-| `OTEL_BAGGAGE_EGRESS_HOSTS` | empty                                  |
-| `OTEL_RESOURCE_ATTRIBUTES`  | empty                                  |
+| Key                             | Default                                |
+| ------------------------------- | -------------------------------------- |
+| `PORT`                          | `8080`                                 |
+| `WORKER_CONCURRENCY`            | `5`                                    |
+| `LOG_LEVEL`                     | `info`                                 |
+| `MAILPACE_API_URL`              | `https://app.mailpace.com/api/v1/send` |
+| `RUNTIME_CONFIG_BACKEND`        | `file`                                 |
+| `RUNTIME_CONFIG_FILE`           | `./tmp/runtime-config.json`            |
+| `RUNTIME_CONFIG_VALKEY_DSN`     | empty                                  |
+| `RUNTIME_CONFIG_NAMESPACE`      | `infra-mail-producer`                  |
+| `OTEL_ENABLED`                  | `false`                                |
+| `OTEL_SERVICE_NAME`             | `infra-mail-producer`                  |
+| `OTEL_BAGGAGE_EGRESS_HOSTS`     | empty                                  |
+| `OTEL_RESOURCE_ATTRIBUTES`      | empty                                  |
+| `TELEMETRY_TRACE_DOMAIN_PREFIX` | `2pm-trace`                            |
 
 `src/lib/env.ts` owns validators and maskers; `src/lib/config.ts` validates
 before Valkey or HTTP resources open. Invalid env prints the masked
@@ -79,7 +80,14 @@ report and exits nonzero.
 The queue is also the trace boundary. Intake stamps a W3C carrier into the
 job; the worker extracts it and continues the same trace. Keep
 `requireParentSpan` enabled so BullMQ polling does not create unrelated
-queue-store traces.
+queue-store traces. Enqueue roots carry `telemetry.class=mail` and a stable
+bucket derived from the normalized correlation ID; worker roots add those
+attributes only when propagated context is absent or invalid. Missing or
+malformed tags use the current trace ID. `TELEMETRY_TRACE_DOMAIN_PREFIX`
+changes the hash domain only when deliberately reassigning cohorts and must
+match the delivery relay for callback cohort agreement. The mail-path charts
+set `2pm-web-trace`. Applications still create and export every span; the
+collector owns trace retention.
 
 The runtime client hydrates before intake starts and subscribes for changes.
 The built-in fallback is `"mailpace"` when the runtime key is absent. Valkey

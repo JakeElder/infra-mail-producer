@@ -14,6 +14,11 @@ const maskToken = (value: string): string => `[set, ${value.length} chars]`;
 
 // num() cannot bound a range: concurrency below 1 stalls the worker, and
 // triple digits on one pod would swamp the ESP lanes before helping.
+const traceDomainPrefix = makeValidator<string>((input) => {
+  if (!input.trim()) throw new EnvError("must not be empty");
+  return input;
+});
+
 const workerConcurrency = makeValidator<number>((input) => {
   const value = Number(input);
   if (!Number.isInteger(value) || value < 1 || value > 100) {
@@ -53,6 +58,9 @@ export const SPEC = {
   OTEL_EXPORTER_OTLP_ENDPOINT: { validator: str() },
   OTEL_BAGGAGE_EGRESS_HOSTS: { validator: str({ default: "" }) },
   OTEL_RESOURCE_ATTRIBUTES: { validator: str({ default: "" }) },
+  TELEMETRY_TRACE_DOMAIN_PREFIX: {
+    validator: traceDomainPrefix({ default: "2pm-trace" }),
+  },
   PORT: { validator: port({ default: 8080 }) },
   WORKER_CONCURRENCY: { validator: workerConcurrency({ default: 5 }) },
   LOG_LEVEL: { validator: str({ default: "info" }) },
@@ -67,6 +75,7 @@ export const VALIDATORS = Object.fromEntries(
 
 type DeliveryEnv = {
   MAILPACE_API_TOKEN?: string;
+  TELEMETRY_TRACE_DOMAIN_PREFIX?: string;
   KING_SMTP_API_KEY?: string;
   MAILEROO_API_KEY?: string;
   RESEND_API_KEY?: string;
@@ -74,8 +83,17 @@ type DeliveryEnv = {
   RUNTIME_CONFIG_VALKEY_DSN?: string;
 };
 
-export const deliveryConfigErrors = (env: DeliveryEnv): string[] => {
+export const deliveryConfigErrors = (
+  env: DeliveryEnv,
+  rawEnv: DeliveryEnv = env,
+): string[] => {
   const errors: string[] = [];
+  if (
+    rawEnv.TELEMETRY_TRACE_DOMAIN_PREFIX !== undefined &&
+    !rawEnv.TELEMETRY_TRACE_DOMAIN_PREFIX.trim()
+  ) {
+    errors.push("TELEMETRY_TRACE_DOMAIN_PREFIX: must not be empty");
+  }
   if (
     env.RUNTIME_CONFIG_BACKEND === "valkey" &&
     !env.RUNTIME_CONFIG_VALKEY_DSN
