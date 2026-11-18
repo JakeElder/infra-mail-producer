@@ -9,6 +9,7 @@ import { selectLane } from "../src/lib/routing";
 
 const weights = {
   mailpace: 2,
+  "esp-double": 0,
   king: 0,
   maileroo: 0,
   resend: 1,
@@ -43,10 +44,10 @@ describe("lane routing", () => {
 
   test("rejects disabled and malformed weight maps", () => {
     const invalid = [
-      { mailpace: 0, king: 0, maileroo: 0, resend: 0 },
-      { mailpace: -1, king: 0, maileroo: 0, resend: 1 },
-      { mailpace: 0.5, king: 0, maileroo: 0, resend: 1 },
-      { mailpace: 1_000_001, king: 0, maileroo: 0, resend: 0 },
+      { mailpace: 0, "esp-double": 0, king: 0, maileroo: 0, resend: 0 },
+      { mailpace: -1, "esp-double": 0, king: 0, maileroo: 0, resend: 1 },
+      { mailpace: 0.5, "esp-double": 0, king: 0, maileroo: 0, resend: 1 },
+      { mailpace: 1_000_001, "esp-double": 0, king: 0, maileroo: 0, resend: 0 },
       { mailpace: 1, king: 0, maileroo: 0 },
       { ...weights, other: 1 },
     ];
@@ -58,6 +59,7 @@ describe("lane routing", () => {
   test("does not fall back to MailPace when every lane is disabled", () => {
     const disabled = {
       mailpace: 0,
+      "esp-double": 0,
       king: 0,
       maileroo: 0,
       resend: 0,

@@ -31,6 +31,12 @@ describe("env report", () => {
       source: "default",
     });
     expect(rows.LOG_LEVEL.display).toBe("info");
+    expect(rows.ESP_DOUBLE_API_URL).toEqual({
+      key: "ESP_DOUBLE_API_URL",
+      display: "",
+      source: "default",
+    });
+    expect(rows.ESP_DOUBLE_API_TOKEN.source).toBe("default");
     expect(rows.MAILPACE_API_URL).toEqual({
       key: "MAILPACE_API_URL",
       display: "https://app.mailpace.com/api/v1/send",

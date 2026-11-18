@@ -2,6 +2,7 @@ import { Type, type Static } from "@sinclair/typebox";
 
 export const laneSchema = Type.Union([
   Type.Literal("mailpace"),
+  Type.Literal("esp-double"),
   Type.Literal("king"),
   Type.Literal("maileroo"),
   Type.Literal("resend"),
@@ -14,6 +15,7 @@ const weightsWith = (enabledLane: LaneName) =>
   Type.Object(
     {
       mailpace: weight(enabledLane === "mailpace" ? 1 : 0),
+      "esp-double": weight(enabledLane === "esp-double" ? 1 : 0),
       king: weight(enabledLane === "king" ? 1 : 0),
       maileroo: weight(enabledLane === "maileroo" ? 1 : 0),
       resend: weight(enabledLane === "resend" ? 1 : 0),
@@ -22,6 +24,7 @@ const weightsWith = (enabledLane: LaneName) =>
   );
 const laneWeightsSchema = Type.Union([
   weightsWith("mailpace"),
+  weightsWith("esp-double"),
   weightsWith("king"),
   weightsWith("maileroo"),
   weightsWith("resend"),

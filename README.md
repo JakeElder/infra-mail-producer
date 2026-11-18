@@ -31,12 +31,16 @@ Required env:
 - `BEARER_AUTH_TOKEN`
 - `OTEL_EXPORTER_OTLP_ENDPOINT`
 
-HTTP delivery requires every lane credential:
+HTTP delivery requires every real-provider lane credential:
 
 - `MAILPACE_API_TOKEN`
 - `KING_SMTP_API_KEY`
 - `MAILEROO_API_KEY`
 - `RESEND_API_KEY`
+
+The additional `esp-double` lane uses `ESP_DOUBLE_API_URL` and
+`ESP_DOUBLE_API_TOKEN`, both empty by default. Selecting that lane without
+both values fails the send; it never falls back to MailPace configuration.
 
 Defaults:
 
@@ -46,6 +50,8 @@ Defaults:
 | `WORKER_CONCURRENCY`            | `5`                                    |
 | `LOG_LEVEL`                     | `info`                                 |
 | `MAILPACE_API_URL`              | `https://app.mailpace.com/api/v1/send` |
+| `ESP_DOUBLE_API_URL`            | empty                                  |
+| `ESP_DOUBLE_API_TOKEN`          | empty                                  |
 | `RUNTIME_CONFIG_BACKEND`        | `file`                                 |
 | `RUNTIME_CONFIG_FILE`           | `./tmp/runtime-config.json`            |
 | `RUNTIME_CONFIG_VALKEY_DSN`     | empty                                  |
@@ -98,6 +104,7 @@ a complete weight map:
 ```json
 {
   "mailpace": 0,
+  "esp-double": 0,
   "resend": 80,
   "maileroo": 20,
   "king": 0
@@ -114,7 +121,9 @@ at enqueue, so runtime changes do not retag queued jobs and BullMQ retries keep
 their original lane. Disabling a lane does not drain or reroute existing jobs,
 and provider failures do not fail over to another lane.
 
-Every lane sends through its HTTP API. King uses
+Every lane sends through its HTTP API. The ESP double uses its own URL and
+`X-ESP-Double-Token`; real MailPace remains available through the independent
+`mailpace` lane and its signed webhook. King uses
 `https://kingmailer.org/api/v1/send/message` with `X-Server-API-Key` and its
 native tag. Resend carries the correlation tag as base64url to satisfy its tag
 alphabet and uses the job ID as its idempotency key. `MAILPACE_API_URL` is the

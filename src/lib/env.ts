@@ -46,6 +46,8 @@ export const SPEC = {
   RUNTIME_CONFIG_NAMESPACE: {
     validator: str({ default: "infra-mail-producer" }),
   },
+  ESP_DOUBLE_API_TOKEN: { validator: str({ default: "" }), mask: maskToken },
+  ESP_DOUBLE_API_URL: { validator: str({ default: "" }) },
   MAILPACE_API_TOKEN: { validator: str({ default: "" }), mask: maskToken },
   MAILPACE_API_URL: {
     validator: str({ default: "https://app.mailpace.com/api/v1/send" }),
@@ -74,6 +76,8 @@ export const VALIDATORS = Object.fromEntries(
 ) as { [K in keyof typeof SPEC]: (typeof SPEC)[K]["validator"] };
 
 type DeliveryEnv = {
+  ESP_DOUBLE_API_TOKEN?: string;
+  ESP_DOUBLE_API_URL?: string;
   MAILPACE_API_TOKEN?: string;
   TELEMETRY_TRACE_DOMAIN_PREFIX?: string;
   KING_SMTP_API_KEY?: string;

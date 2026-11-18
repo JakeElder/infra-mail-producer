@@ -55,6 +55,39 @@ const resendTags = (
       }
     : {};
 
+const espDoubleLane = (url: string, token: string): Lane => ({
+  sendHttp: async (message) => {
+    if (!url || !token) {
+      throw new AppError(ErrorCode.HTTP_SEND_FAILED, {
+        cause: "MISSING_LANE_CONFIG",
+      });
+    }
+    const result = (await post(
+      url,
+      {
+        "X-ESP-Double-Token": token,
+        "Idempotency-Key": message.jobId,
+      },
+      {
+        from: FROM,
+        replyto: REPLY_TO,
+        to: message.to,
+        subject: message.subject,
+        htmlbody: message.html,
+        ...(message.tag ? { tags: [message.tag] } : {}),
+      },
+    )) as { id?: unknown };
+    if (
+      typeof result.id !== "number" ||
+      !Number.isInteger(result.id) ||
+      result.id <= 0
+    ) {
+      throw new Error("invalid provider response");
+    }
+    return { messageId: String(result.id) };
+  },
+});
+
 export const lanes: Record<LaneName, Lane> = {
   mailpace: {
     sendHttp: async (message) => {
@@ -83,6 +116,10 @@ export const lanes: Record<LaneName, Lane> = {
       return { messageId: String(result.id) };
     },
   },
+  "esp-double": espDoubleLane(
+    config.ESP_DOUBLE_API_URL,
+    config.ESP_DOUBLE_API_TOKEN,
+  ),
   king: {
     sendHttp: async (message) => {
       const result = (await post(

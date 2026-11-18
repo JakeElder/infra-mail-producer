@@ -72,7 +72,13 @@ describe("lane runtime config", () => {
     const directory = await mkdtemp(join(tmpdir(), "mail-producer-runtime-"));
     temporaryDirectories.push(directory);
     const path = join(directory, "runtime.json");
-    const weighted = { mailpace: 0, king: 0, maileroo: 1, resend: 3 };
+    const weighted = {
+      mailpace: 0,
+      "esp-double": 0,
+      king: 0,
+      maileroo: 1,
+      resend: 3,
+    };
     await writeFile(path, JSON.stringify({ "mail-lane": weighted }));
 
     let reportInvalid!: () => void;
@@ -94,7 +100,13 @@ describe("lane runtime config", () => {
       await writeFile(
         path,
         JSON.stringify({
-          "mail-lane": { mailpace: 0, king: 0, maileroo: 0, resend: 0 },
+          "mail-lane": {
+            mailpace: 0,
+            "esp-double": 0,
+            king: 0,
+            maileroo: 0,
+            resend: 0,
+          },
         }),
       );
       await invalid;

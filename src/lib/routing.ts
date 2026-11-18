@@ -9,6 +9,7 @@ const weightsFor = (config: LaneConfig): LaneWeights =>
   typeof config === "string"
     ? {
         mailpace: config === "mailpace" ? 1 : 0,
+        "esp-double": config === "esp-double" ? 1 : 0,
         king: config === "king" ? 1 : 0,
         maileroo: config === "maileroo" ? 1 : 0,
         resend: config === "resend" ? 1 : 0,

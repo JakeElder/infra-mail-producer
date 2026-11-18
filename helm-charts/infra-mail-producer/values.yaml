@@ -16,6 +16,8 @@ secretEnv:
     secret: mail-producer-env
   - name: MAILPACE_API_TOKEN
     secret: mail-producer-env
+  - name: ESP_DOUBLE_API_TOKEN
+    secret: mail-producer-env
   - name: KING_SMTP_API_KEY
     secret: mail-producer-env
   - name: MAILEROO_API_KEY
@@ -41,6 +43,9 @@ env:
     value: "http://10.10.0.141:4318"
   - name: TELEMETRY_TRACE_DOMAIN_PREFIX
     value: "2pm-web-trace"
+
+espDouble:
+  apiUrl: ""
 
 otel:
   resourceAttributes:

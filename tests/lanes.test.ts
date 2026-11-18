@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
 const defaultMailPaceApiUrl = "https://app.mailpace.com/api/v1/send";
+const defaultEspDoubleApiUrl = "http://10.10.0.180:8080/api/v1/send";
 const settings = {
+  ESP_DOUBLE_API_URL: defaultEspDoubleApiUrl,
+  ESP_DOUBLE_API_TOKEN: "esp-double-token",
   MAILPACE_API_URL: defaultMailPaceApiUrl,
   MAILPACE_API_TOKEN: "mailpace-token",
   KING_SMTP_API_KEY: "king-key",
@@ -24,6 +27,8 @@ const message = {
 
 describe("HTTP lanes", () => {
   beforeEach(() => {
+    settings.ESP_DOUBLE_API_URL = defaultEspDoubleApiUrl;
+    settings.ESP_DOUBLE_API_TOKEN = "esp-double-token";
     settings.MAILPACE_API_URL = defaultMailPaceApiUrl;
     global.fetch = originalFetch;
   });
@@ -69,6 +74,34 @@ describe("HTTP lanes", () => {
       messageId: "456",
     });
     expect(calls).toEqual(["http://10.10.0.180:8080/api/v1/send"]);
+  });
+
+  test("ESP double uses its independent endpoint and token", async () => {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    global.fetch = mock((url: unknown, init?: RequestInit) => {
+      calls.push({ url: String(url), init });
+      return Promise.resolve(Response.json({ id: 789 }));
+    }) as unknown as typeof fetch;
+
+    await expect(sendLaneMail("esp-double", message)).resolves.toEqual({
+      messageId: "789",
+    });
+    expect(calls[0].url).toBe(defaultEspDoubleApiUrl);
+    expect(calls[0].init?.headers).toMatchObject({
+      "X-ESP-Double-Token": "esp-double-token",
+      "Idempotency-Key": "job-42",
+    });
+    expect(JSON.parse(calls[0].init?.body as string)).toMatchObject({
+      to: "recipient@example.com",
+      tags: ["2pm-web:verification:abc"],
+    });
+  });
+
+  test("ESP double does not fall back to MailPace configuration", async () => {
+    settings.ESP_DOUBLE_API_URL = "";
+    await expect(sendLaneMail("esp-double", message)).rejects.toThrow(
+      ErrorCode.HTTP_SEND_FAILED,
+    );
   });
 
   test("King sends native tags and returns its message ID", async () => {
