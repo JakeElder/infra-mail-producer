@@ -44,12 +44,12 @@ jobs:
 
       - name: bump chart tag
         run: |
-          sed -i "s|^  tag: .*|  tag: \"$IMAGE_TAG\"|" helm-charts/infra-mail-producer/values.yaml
+          sed -i "s|^  tag: .*|  tag: \"$IMAGE_TAG\"|" helm-charts/infra-mail-producer/values.stage.yaml
 
       - name: commit + push deployment tag
         run: |
           git config user.name "ci"
           git config user.email "ci@localhost"
-          git add helm-charts/infra-mail-producer/values.yaml
+          git add helm-charts/infra-mail-producer/values.stage.yaml
           git commit -m "chore: deploy $IMAGE_TAG [skip ci]"
           git push origin HEAD:develop
