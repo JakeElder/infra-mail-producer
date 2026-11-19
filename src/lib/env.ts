@@ -12,8 +12,9 @@ const maskDsn = (value: string): string =>
   value.replace(/(\/\/[^:/]*:)[^@]*@/, "$1****@");
 const maskToken = (value: string): string => `[set, ${value.length} chars]`;
 
-// num() cannot bound a range: concurrency below 1 stalls the worker, and
-// triple digits on one pod would swamp the ESP lanes before helping.
+// Concurrency is bounded by Bun's process-global fetch pool: 256 in-flight
+// requests (BUN_CONFIG_MAX_HTTP_REQUESTS). Keep WORKER_CONCURRENCY at or
+// below it or jobs queue invisibly.
 const traceDomainPrefix = makeValidator<string>((input) => {
   if (!input.trim()) throw new EnvError("must not be empty");
   return input;
@@ -21,9 +22,9 @@ const traceDomainPrefix = makeValidator<string>((input) => {
 
 const workerConcurrency = makeValidator<number>((input) => {
   const value = Number(input);
-  if (!Number.isInteger(value) || value < 1 || value > 100) {
+  if (!Number.isInteger(value) || value < 1 || value > 256) {
     throw new EnvError(
-      `Invalid worker concurrency "${input}": expected an integer 1-100`,
+      `Invalid worker concurrency "${input}": expected an integer 1-256`,
     );
   }
   return value;
