@@ -1,9 +1,9 @@
 import type { LaneName } from "./schema";
 
-const knownApps: ReadonlySet<string> = new Set(["2pm-web"]);
+const knownApps: ReadonlySet<string> = new Set(["2pm-web", "chaisot-web"]);
 const knownMessageKinds: ReadonlySet<string> = new Set(["verification"]);
 
-export type MailApp = "2pm-web" | "unknown";
+export type MailApp = "2pm-web" | "chaisot-web" | "unknown";
 export type MessageKind = "verification" | "unknown";
 export type CorrelationDimensions = {
   app: MailApp;
