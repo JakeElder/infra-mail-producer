@@ -61,13 +61,16 @@ describe("env report", () => {
     expect(report.errors.join("; ")).toContain("TELEMETRY_TRACE_DOMAIN_PREFIX");
   });
 
-  test("rejects worker concurrency outside the integer 1-100 range", () => {
-    for (const invalid of ["0", "abc", "2.5", "101"]) {
+  test("rejects worker concurrency outside the integer 1-256 range", () => {
+    for (const invalid of ["0", "abc", "2.5", "257"]) {
       const report = buildEnvReport({ ...VALID, WORKER_CONCURRENCY: invalid });
       expect(report.ok).toBe(false);
       expect(report.errors.join("; ")).toContain("WORKER_CONCURRENCY");
     }
     expect(buildEnvReport({ ...VALID, WORKER_CONCURRENCY: "12" }).ok).toBe(
+      true,
+    );
+    expect(buildEnvReport({ ...VALID, WORKER_CONCURRENCY: "200" }).ok).toBe(
       true,
     );
   });
