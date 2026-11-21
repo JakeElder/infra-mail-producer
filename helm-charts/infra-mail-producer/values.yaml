@@ -49,15 +49,17 @@ espDouble:
 
 valkey:
   image: valkey/valkey:9.1.3-alpine
-  maxmemory: 512mb
+  # 512mb noeviction jams BullMQ near ~65k queued jobs, which 503s the whole
+  # submit path; 400/s-class bursts need ~2gb before the drain catches up.
+  maxmemory: 2gb
   storage: 2Gi
   resources:
     requests:
       cpu: 50m
-      memory: 64Mi
+      memory: 128Mi
     limits:
       cpu: "1"
-      memory: 768Mi
+      memory: 2560Mi
 
 bullBoard:
   image: ghcr.io/felixmosh/bull-board:9.10.5
