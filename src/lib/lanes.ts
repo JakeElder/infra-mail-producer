@@ -1,3 +1,8 @@
+import {
+  applicationCredential,
+  applicationForTag,
+  applicationFrom,
+} from "./applications";
 import { config } from "./config";
 import { AppError, ErrorCode, httpError } from "./errors";
 import type { LaneName } from "./schema";
@@ -13,9 +18,6 @@ export type LaneMessage = {
 type Lane = {
   sendHttp: (message: LaneMessage) => Promise<{ messageId: string }>;
 };
-
-const FROM = "2pm <auto@2pm.io>";
-const REPLY_TO = "jake+auto@2pm.io";
 
 const post = async (
   url: string,
@@ -57,6 +59,7 @@ const resendTags = (
 
 const espDoubleLane = (url: string, token: string): Lane => ({
   sendHttp: async (message) => {
+    const application = applicationForTag(message.tag);
     if (!url || !token) {
       throw new AppError(ErrorCode.HTTP_SEND_FAILED, {
         cause: "MISSING_LANE_CONFIG",
@@ -69,8 +72,8 @@ const espDoubleLane = (url: string, token: string): Lane => ({
         "Idempotency-Key": message.jobId,
       },
       {
-        from: FROM,
-        replyto: REPLY_TO,
+        from: applicationFrom(application),
+        replyto: application.replyTo,
         to: message.to,
         subject: message.subject,
         htmlbody: message.html,
@@ -91,15 +94,19 @@ const espDoubleLane = (url: string, token: string): Lane => ({
 export const lanes: Record<LaneName, Lane> = {
   mailpace: {
     sendHttp: async (message) => {
+      const application = applicationForTag(message.tag);
       const result = (await post(
         config.MAILPACE_API_URL,
         {
-          "MailPace-Server-Token": config.MAILPACE_API_TOKEN,
+          "MailPace-Server-Token": applicationCredential(
+            application,
+            "mailpace",
+          ),
           "Idempotency-Key": message.jobId,
         },
         {
-          from: FROM,
-          replyto: REPLY_TO,
+          from: applicationFrom(application),
+          replyto: application.replyTo,
           to: message.to,
           subject: message.subject,
           htmlbody: message.html,
@@ -122,12 +129,15 @@ export const lanes: Record<LaneName, Lane> = {
   ),
   king: {
     sendHttp: async (message) => {
+      const application = applicationForTag(message.tag);
       const result = (await post(
         "https://kingmailer.org/api/v1/send/message",
-        { "X-Server-API-Key": config.KING_SMTP_API_KEY },
         {
-          from: FROM,
-          reply_to: REPLY_TO,
+          "X-Server-API-Key": applicationCredential(application, "king"),
+        },
+        {
+          from: applicationFrom(application),
+          reply_to: application.replyTo,
           to: [message.to],
           subject: message.subject,
           html_body: message.html,
@@ -147,12 +157,18 @@ export const lanes: Record<LaneName, Lane> = {
   },
   maileroo: {
     sendHttp: async (message) => {
+      const application = applicationForTag(message.tag);
       const result = (await post(
         "https://smtp.maileroo.com/api/v2/emails",
-        { authorization: `Bearer ${config.MAILEROO_API_KEY}` },
         {
-          from: { address: "auto@2pm.io", display_name: "2pm" },
-          reply_to: { address: REPLY_TO },
+          authorization: `Bearer ${applicationCredential(application, "maileroo")}`,
+        },
+        {
+          from: {
+            address: application.fromAddress,
+            display_name: application.fromName,
+          },
+          reply_to: { address: application.replyTo },
           to: [{ address: message.to }],
           subject: message.subject,
           html: message.html,
@@ -168,15 +184,16 @@ export const lanes: Record<LaneName, Lane> = {
   },
   resend: {
     sendHttp: async (message) => {
+      const application = applicationForTag(message.tag);
       const result = (await post(
         "https://api.resend.com/emails",
         {
-          authorization: `Bearer ${config.RESEND_API_KEY}`,
+          authorization: `Bearer ${applicationCredential(application, "resend")}`,
           "Idempotency-Key": message.jobId,
         },
         {
-          from: FROM,
-          reply_to: REPLY_TO,
+          from: applicationFrom(application),
+          reply_to: application.replyTo,
           to: [message.to],
           subject: message.subject,
           html: message.html,

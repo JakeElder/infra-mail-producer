@@ -50,12 +50,28 @@ export const SPEC = {
   ESP_DOUBLE_API_TOKEN: { validator: str({ default: "" }), mask: maskToken },
   ESP_DOUBLE_API_URL: { validator: str({ default: "" }) },
   MAILPACE_API_TOKEN: { validator: str({ default: "" }), mask: maskToken },
+  X_2PM_WEB_MAILPACE_API_TOKEN: {
+    validator: str({ default: "" }),
+    mask: maskToken,
+  },
   MAILPACE_API_URL: {
     validator: str({ default: "https://app.mailpace.com/api/v1/send" }),
   },
   KING_SMTP_API_KEY: { validator: str({ default: "" }), mask: maskToken },
   MAILEROO_API_KEY: { validator: str({ default: "" }), mask: maskToken },
   RESEND_API_KEY: { validator: str({ default: "" }), mask: maskToken },
+  X_2PM_WEB_KING_SMTP_API_KEY: {
+    validator: str({ default: "" }),
+    mask: maskToken,
+  },
+  X_2PM_WEB_MAILEROO_API_KEY: {
+    validator: str({ default: "" }),
+    mask: maskToken,
+  },
+  X_2PM_WEB_RESEND_API_KEY: {
+    validator: str({ default: "" }),
+    mask: maskToken,
+  },
   OTEL_ENABLED: { validator: bool({ default: false }) },
   OTEL_SERVICE_NAME: { validator: str({ default: "infra-mail-producer" }) },
   OTEL_EXPORTER_OTLP_ENDPOINT: { validator: str() },

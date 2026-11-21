@@ -38,6 +38,13 @@ HTTP delivery requires every real-provider lane credential:
 - `MAILEROO_API_KEY`
 - `RESEND_API_KEY`
 
+Application profiles in `src/lib/applications.ts` map the correlation tag's
+origin to a sender identity and provider credentials. The 2pm profile accepts
+`X_2PM_WEB_MAILPACE_API_TOKEN`, `X_2PM_WEB_KING_SMTP_API_KEY`,
+`X_2PM_WEB_MAILEROO_API_KEY`, and `X_2PM_WEB_RESEND_API_KEY` as scoped overrides
+for the shared variables above. Untagged, malformed, and unknown-origin mail
+retains the 2pm sender and shared-credential fallback for compatibility.
+
 The additional `esp-double` lane uses `ESP_DOUBLE_API_URL` and
 `ESP_DOUBLE_API_TOKEN`, both empty by default. Selecting that lane without
 both values fails the send; it never falls back to MailPace configuration.
