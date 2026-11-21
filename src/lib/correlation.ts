@@ -30,6 +30,9 @@ const parseCorrelationTag = (tag?: string): CorrelationTag | undefined => {
 export const correlationID = (tag?: string): string | undefined =>
   parseCorrelationTag(tag)?.id;
 
+export const correlationOrigin = (tag?: string): string | undefined =>
+  parseCorrelationTag(tag)?.origin;
+
 /** Reduce correlation tags to allowlisted telemetry dimensions, never IDs. */
 export const correlationDimensions = (tag?: string): CorrelationDimensions => {
   const parsed = parseCorrelationTag(tag);

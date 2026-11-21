@@ -24,6 +24,14 @@ secretEnv:
     secret: mail-producer-env
   - name: RESEND_API_KEY
     secret: mail-producer-env
+  - name: X_2PM_WEB_MAILPACE_API_TOKEN
+    secret: mail-producer-env
+  - name: X_2PM_WEB_KING_SMTP_API_KEY
+    secret: mail-producer-env
+  - name: X_2PM_WEB_MAILEROO_API_KEY
+    secret: mail-producer-env
+  - name: X_2PM_WEB_RESEND_API_KEY
+    secret: mail-producer-env
 
 # non-secret config; only secret-bearing values go in the *-env secrets
 env:
