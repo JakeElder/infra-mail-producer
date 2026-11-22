@@ -42,6 +42,20 @@ describe("lane routing", () => {
     }
   });
 
+  test("restricts weighted selection to the application's lanes", () => {
+    const kingOnly = {
+      mailpace: 0,
+      "esp-double": 0,
+      king: 1,
+      maileroo: 0,
+      resend: 0,
+    } as LaneWeights;
+    expect(selectLane(kingOnly, () => 0, ["king", "mailpace"])).toBe("king");
+    expect(() => selectLane(kingOnly, () => 0, ["mailpace"])).toThrow(
+      "no enabled lanes",
+    );
+  });
+
   test("rejects disabled and malformed weight maps", () => {
     const invalid = [
       { mailpace: 0, "esp-double": 0, king: 0, maileroo: 0, resend: 0 },

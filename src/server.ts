@@ -22,7 +22,7 @@ export type ServerDeps = {
   };
   store: Pick<Redis, "ping" | "sismember">;
   token: string;
-  getLane: () => LaneName;
+  getLane: (tag?: string) => LaneName;
   log: Pick<typeof Logger, "event">;
 };
 
@@ -74,7 +74,7 @@ export function makeApp({ queue, store, token, getLane, log }: ServerDeps) {
               "suppression.check";
             let labels: MailLabels | undefined;
             try {
-              const lane = getLane();
+              const lane = getLane(body.tag);
               labels = mailLabels(lane, body.tag);
               span.setAttributes({
                 "mail.lane": labels.lane,
