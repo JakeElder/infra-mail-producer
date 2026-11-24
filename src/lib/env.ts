@@ -72,6 +72,18 @@ export const SPEC = {
     validator: str({ default: "" }),
     mask: maskToken,
   },
+  CHAISOT_WEB_MAILPACE_API_TOKEN: {
+    validator: str({ default: "" }),
+    mask: maskToken,
+  },
+  CHAISOT_WEB_MAILEROO_API_KEY: {
+    validator: str({ default: "" }),
+    mask: maskToken,
+  },
+  CHAISOT_WEB_RESEND_API_KEY: {
+    validator: str({ default: "" }),
+    mask: maskToken,
+  },
   OTEL_ENABLED: { validator: bool({ default: false }) },
   OTEL_SERVICE_NAME: { validator: str({ default: "infra-mail-producer" }) },
   OTEL_EXPORTER_OTLP_ENDPOINT: { validator: str() },

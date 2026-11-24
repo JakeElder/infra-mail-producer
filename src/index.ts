@@ -10,6 +10,7 @@ import {
 import { makeApp } from "./server";
 import { makeWorker } from "./worker";
 import { selectLane } from "./lib/routing";
+import { applicationForTag } from "./lib/applications";
 import { registerQueueMetrics } from "./lib/metrics";
 import { shutdownTelemetry } from "./instrument";
 
@@ -36,7 +37,12 @@ const app = makeApp({
   queue,
   store,
   token: config.BEARER_AUTH_TOKEN,
-  getLane: () => selectLane(runtimeConfig.get("mail-lane")),
+  getLane: (tag) =>
+    selectLane(
+      runtimeConfig.get("mail-lane"),
+      Math.random,
+      applicationForTag(tag).lanes,
+    ),
   log,
 });
 const server = Bun.serve({ port: config.PORT, fetch: app.fetch });

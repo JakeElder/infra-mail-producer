@@ -20,14 +20,15 @@ const weightsFor = (config: LaneConfig): LaneWeights =>
 export const selectLane = (
   config: LaneConfig,
   random: () => number = Math.random,
+  enabledLanes: readonly LaneName[] = laneNames,
 ): LaneName => {
   const weights = weightsFor(config);
-  const total = laneNames.reduce((sum, lane) => sum + weights[lane], 0);
+  const total = enabledLanes.reduce((sum, lane) => sum + weights[lane], 0);
   if (total <= 0) throw new Error("mail lane routing has no enabled lanes");
 
   let target = random() * total;
   let lastEnabled: LaneName | undefined;
-  for (const lane of laneNames) {
+  for (const lane of enabledLanes) {
     const weight = weights[lane];
     if (weight === 0) continue;
     lastEnabled = lane;

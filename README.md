@@ -44,6 +44,10 @@ origin to a sender identity and provider credentials. The 2pm profile accepts
 `X_2PM_WEB_MAILEROO_API_KEY`, and `X_2PM_WEB_RESEND_API_KEY` as scoped overrides
 for the shared variables above. Untagged, malformed, and unknown-origin mail
 retains the 2pm sender and shared-credential fallback for compatibility.
+The chaisot profile uses `CHAISOT_WEB_MAILPACE_API_TOKEN`,
+`CHAISOT_WEB_MAILEROO_API_KEY`, and `CHAISOT_WEB_RESEND_API_KEY`. Its enabled
+lanes are MailPace, ESP double, Maileroo, and Resend; KingSMTP is excluded
+before weighted selection, independently of the 2pm lane configuration.
 
 The additional `esp-double` lane uses `ESP_DOUBLE_API_URL` and
 `ESP_DOUBLE_API_TOKEN`, both empty by default. Selecting that lane without
