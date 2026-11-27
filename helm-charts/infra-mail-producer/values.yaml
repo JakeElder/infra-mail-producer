@@ -87,7 +87,7 @@ bullBoard:
     limits:
       memory: 128Mi
 
-replicas: 2
+replicas: 4
 
 resources:
   requests:
