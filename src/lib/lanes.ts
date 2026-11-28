@@ -143,16 +143,17 @@ export const lanes: Record<LaneName, Lane> = {
           html_body: message.html,
           ...(message.tag ? { tag: message.tag } : {}),
         },
-      )) as { status?: unknown; data?: { id?: unknown } };
+      )) as { status?: unknown; data?: { message_id?: unknown } };
+      const messageId = result.data?.message_id;
       if (
         result.status !== "success" ||
-        typeof result.data?.id !== "number" ||
-        !Number.isInteger(result.data.id) ||
-        result.data.id <= 0
+        typeof messageId !== "number" ||
+        !Number.isInteger(messageId) ||
+        messageId <= 0
       ) {
         throw new Error("invalid provider response");
       }
-      return { messageId: String(result.data.id) };
+      return { messageId: String(messageId) };
     },
   },
   maileroo: {

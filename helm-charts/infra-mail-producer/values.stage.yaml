@@ -1,6 +1,6 @@
 # Stage-only values layered over values.yaml. stage.yml owns the image tag.
 image:
-  tag: "52598b02"
+  tag: "eb8c5ab8"
 
 espDouble:
   apiUrl: "http://10.10.0.180:8080/api/v1/send"
