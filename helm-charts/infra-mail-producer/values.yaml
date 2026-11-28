@@ -34,6 +34,8 @@ secretEnv:
     secret: mail-producer-env
   - name: CHAISOT_WEB_MAILPACE_API_TOKEN
     secret: mail-producer-env
+  - name: CHAISOT_WEB_KING_SMTP_API_KEY
+    secret: mail-producer-env
   - name: CHAISOT_WEB_MAILEROO_API_KEY
     secret: mail-producer-env
   - name: CHAISOT_WEB_RESEND_API_KEY

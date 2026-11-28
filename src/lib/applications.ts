@@ -35,10 +35,10 @@ const applications: Record<string, ApplicationProfile> = {
     fromName: "Chaisot",
     fromAddress: "auto@chaisot.com",
     replyTo: "jake+auto@chaisot.com",
-    lanes: ["mailpace", "esp-double", "maileroo", "resend"],
+    lanes: laneNames,
     credentials: {
       mailpace: ["CHAISOT_WEB_MAILPACE_API_TOKEN"],
-      king: [],
+      king: ["CHAISOT_WEB_KING_SMTP_API_KEY", "KING_SMTP_API_KEY"],
       maileroo: ["CHAISOT_WEB_MAILEROO_API_KEY"],
       resend: ["CHAISOT_WEB_RESEND_API_KEY"],
     },

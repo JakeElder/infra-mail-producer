@@ -10,6 +10,7 @@ const settings = {
   X_2PM_WEB_MAILEROO_API_KEY: "2pm-maileroo",
   X_2PM_WEB_RESEND_API_KEY: "2pm-resend",
   CHAISOT_WEB_MAILPACE_API_TOKEN: "chaisot-mailpace",
+  CHAISOT_WEB_KING_SMTP_API_KEY: "chaisot-king",
   CHAISOT_WEB_MAILEROO_API_KEY: "chaisot-maileroo",
   CHAISOT_WEB_RESEND_API_KEY: "chaisot-resend",
 };
@@ -34,7 +35,7 @@ describe("application profiles", () => {
     }
   });
 
-  test("chaisot owns its sender, credentials, and King-free lanes", () => {
+  test("chaisot owns its sender, scoped credentials, and all lanes", () => {
     const application = applicationForTag("chaisot-web:verification:abc");
     expect(application.id).toBe("chaisot-web");
     expect(applicationFrom(application)).toBe("Chaisot <auto@chaisot.com>");
@@ -42,18 +43,21 @@ describe("application profiles", () => {
     expect(application.lanes).toEqual([
       "mailpace",
       "esp-double",
+      "king",
       "maileroo",
       "resend",
     ]);
-    expect(application.lanes).not.toContain("king");
     for (const [lane, credential] of [
       ["mailpace", "chaisot-mailpace"],
+      ["king", "chaisot-king"],
       ["maileroo", "chaisot-maileroo"],
       ["resend", "chaisot-resend"],
     ] as const) {
       expect(applicationCredential(application, lane)).toBe(credential);
     }
-    expect(applicationCredential(application, "king")).toBe("");
+    settings.CHAISOT_WEB_KING_SMTP_API_KEY = "";
+    expect(applicationCredential(application, "king")).toBe("shared-king");
+    settings.CHAISOT_WEB_KING_SMTP_API_KEY = "chaisot-king";
   });
 
   test("legacy and unknown messages retain 2pm compatibility", () => {
