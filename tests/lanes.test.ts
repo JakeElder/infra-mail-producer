@@ -109,7 +109,7 @@ describe("HTTP lanes", () => {
     global.fetch = mock((url: unknown, init?: RequestInit) => {
       calls.push({ url: String(url), init });
       return Promise.resolve(
-        Response.json({ status: "success", data: { id: 42 } }),
+        Response.json({ status: "success", data: { message_id: 42 } }),
       );
     }) as unknown as typeof fetch;
 
