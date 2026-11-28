@@ -76,6 +76,10 @@ export const SPEC = {
     validator: str({ default: "" }),
     mask: maskToken,
   },
+  CHAISOT_WEB_KING_SMTP_API_KEY: {
+    validator: str({ default: "" }),
+    mask: maskToken,
+  },
   CHAISOT_WEB_MAILEROO_API_KEY: {
     validator: str({ default: "" }),
     mask: maskToken,
