@@ -1,6 +1,6 @@
 # Prod-only values layered over values.yaml. prod.yml owns the image tag.
 image:
-  tag: "0.10.1"
+  tag: "0.11.0"
 
 espDouble:
   # Stage-ops mail-test esp-double over the mesh.
